@@ -3,10 +3,7 @@ SPDX-FileCopyrightText: 2026 Christopher Boone
 SPDX-License-Identifier: Apache-2.0
 -/
 
-import Shannon.Entropy.IID
-import Mathlib.Probability.ProbabilityMassFunction.Integrals
-import Mathlib.Probability.Moments.Variance
-import Mathlib.MeasureTheory.Integral.Pi
+import Shannon.Entropy.ProbDistMeasure
 
 /-!
 # Shannon.Entropy.AEP
@@ -38,49 +35,9 @@ section Discrete
 
 variable {α : Type} [Fintype α]
 
-/-- Finite alphabets use the discrete measurable structure in this module's local PMF bridge. -/
+/-- Finite alphabets use the discrete measurable structure locally, matching
+`Shannon.Entropy.ProbDistMeasure`. -/
 @[reducible] local instance : MeasurableSpace α := ⊤
-
-private def probDistToPMF (p : ProbDist α) : PMF α :=
-  PMF.ofFintype (fun a => ENNReal.ofReal (p a)) <| by
-    simpa [prob_sum_eq_one p] using
-      (ENNReal.ofReal_sum_of_nonneg (s := Finset.univ) (f := fun a => p a)
-        (fun a _ => prob_nonneg p a)).symm
-
-private lemma probDistToPMF_apply_toReal (p : ProbDist α) (a : α) :
-    ((probDistToPMF p) a).toReal = p a := by
-  simp [probDistToPMF, prob_nonneg]
-
-private lemma probDist_integral_eq_sum (p : ProbDist α) (f : α → ℝ) :
-    ∫ a, f a ∂(probDistToPMF p).toMeasure = ∑ a, p a * f a := by
-  simp [PMF.integral_eq_sum, probDistToPMF_apply_toReal, smul_eq_mul]
-
-private lemma probDist_variance_eq_sum (p : ProbDist α) (f : α → ℝ) :
-    Var[f; (probDistToPMF p).toMeasure]
-      = ∑ a, p a * (f a - ∑ b, p b * f b) ^ 2 := by
-  have hmean : ∫ a, f a ∂(probDistToPMF p).toMeasure = ∑ b, p b * f b :=
-    probDist_integral_eq_sum p f
-  rw [ProbabilityTheory.variance_eq_integral]
-  · simpa [hmean] using
-      (probDist_integral_eq_sum p (fun a => (f a - ∫ b, f b ∂(probDistToPMF p).toMeasure) ^ 2))
-  · exact Measurable.aemeasurable (by fun_prop)
-
-private lemma iidDist_toPMF_eq_pi (p : ProbDist α) (N : ℕ) :
-    probDistToPMF (iidDist p N)
-      = (Measure.pi fun _ : Fin N => (probDistToPMF p).toMeasure).toPMF := by
-  ext x
-  rw [Measure.toPMF_apply, Measure.pi_singleton]
-  change ENNReal.ofReal ((iidDist p N) x) = ∏ i, (probDistToPMF p).toMeasure {x i}
-  rw [iidDist_apply, ENNReal.ofReal_prod_of_nonneg (fun i _ => prob_nonneg p (x i))]
-  refine Finset.prod_congr rfl ?_
-  intro i _
-  simpa [probDistToPMF] using
-    (PMF.toMeasure_apply_singleton (p := probDistToPMF p) (a := x i) (MeasurableSet.singleton _)).symm
-
-private lemma iidDist_toMeasure_eq_pi (p : ProbDist α) (N : ℕ) :
-    (probDistToPMF (iidDist p N)).toMeasure
-      = Measure.pi fun _ : Fin N => (probDistToPMF p).toMeasure := by
-  rw [iidDist_toPMF_eq_pi, Measure.toPMF_toMeasure]
 
 /-- Finite Chebyshev inequality on a finite probability distribution. -/
 theorem chebyshev_finite

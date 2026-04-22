@@ -19,4 +19,5 @@ import ShannonTest.Entropy.BinaryEntropy
 import ShannonTest.Entropy.FanoHelpers
 import ShannonTest.Entropy.Fano
 import ShannonTest.Entropy.IID
+import ShannonTest.Entropy.ProbDistMeasure
 import ShannonTest.Entropy.AEP
