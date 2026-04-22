@@ -427,115 +427,62 @@ lemmas were sufficient for Phase D. No wrapper namespace was needed.
 
 ## Phase E: Finite-state statistical sources and entropy rate (Theorems 3–7)
 
+Detailed execution plan:
+`docs/plans/todo/2026-04-22-phase-e-finite-state-sources-and-entropy-rate.md`.
+The roadmap entry below is the high-level summary; the detailed plan is the
+authoritative source for Lean signatures, proof strategies, Mathlib lemma
+inventory, commit graph, open questions, and per-task tripwires.
+
 Goal: introduce Shannon's finite-state source infrastructure and extend the
-formalization beyond the i.i.d. case. Phase E now splits the target into
-two layers: Theorems 5 and 6 are proved for the output process of any
-stationary finite-state source, since they are block-entropy facts about
-`outputDist`; Theorems 3 and 4 are upgraded only to the visible-state
-Markov subclass, where output blocks identify state paths and the AEP proof
-can legitimately decompose block probabilities into one-step transition
-terms. Theorem 7 is stated for deterministic finite-state transducers with
-fixed initial state, so the transducer contributes no independent
-randomness. The fully hidden-state output-process AEP remains deferred to
-Phase F. All entropy-rate statements use base 2 (`entropyBits`-valued).
+formalization beyond the i.i.d. case. Phase E splits the target into two
+layers. Theorems 5 and 6 are proved for the output process of any stationary
+finite-state source, since they are block-entropy facts about `outputDist`.
+Theorems 3 and 4 are upgraded only to the visible-state Markov subclass
+under a positive-transitions hypothesis, where output blocks identify state
+paths and the AEP proof can legitimately decompose block probabilities into
+one-step transition terms. Theorem 7 is stated for deterministic finite-state
+transducers with fixed initial state, so the transducer contributes no
+independent randomness. The fully hidden-state output-process AEP remains
+deferred to Phase F. All entropy-rate statements use base 2
+(`entropyBits`-valued).
 
-Tasks:
+Deliverable modules: `Shannon/Entropy/{ProbDistMeasure, FiniteStateSource,
+EntropyRate, Transducer}.lean`, plus matching `ShannonTest/Entropy/*.lean`
+mirrors and Verso chapters `Book/{FiniteStateSources, FiniteStateAEP,
+PerSymbolEntropy, DataProcessing, Conclusion}.lean`. Commit graph, proof
+routes, and fallback strategies are in the detailed plan.
 
-1. New module `Shannon/Entropy/FiniteStateSource.lean`.
-    - `structure FiniteStateSource (S A : Type) [Fintype S] [Fintype A]`
-      bundling `init : ProbDist S` and
-      `step : S → ProbDist (S × A)`.
-    - `trajectoryDist` must store the initial state together with the
-      successive transition records; the earlier `Fin N → (S × A)` sketch
-      was missing the initial state needed for block-probability formulas.
-    - `outputDist (M : FiniteStateSource S A) (N : ℕ) : ProbDist (Fin N → A)`
-      for output-block probabilities.
-    - `nextStateKernel` extracted from the transition/emission kernel.
-    - `IsStationary (π : ProbDist S) (K : S → ProbDist (S × A)) :=
-         ∀ s, π s = ∑ s', ∑ a, π s' · K s' (s, a)`.
-    - `IsVisibleMarkov` for the theorem-bearing visible-state subclass
-      `FiniteStateSource A A` where the emitted symbol records the next
-      state.
-    - Existence of a stationary distribution for any irreducible finite
-      hidden-state chain via the simplex. Resolve the old Brouwer-vs-Cesàro
-      fork in favor of the direct averaged-iterates construction unless
-      Mathlib topology glue makes that impossible.
-    - Provide constructors / special cases for i.i.d. sources and visible
-      Markov chains, so the old `MarkovSource` viewpoint is recovered as a
-      special case rather than the primary abstraction.
-2. Upgrade Theorems 3 and 4 to the transcription-faithful finite-state
-    source setting, but only for the visible-state Markov subclass.
-    - Define a per-symbol information-density notion and a typical set for
-      output blocks of a stationary visible-state source.
-    - Prove the base-2 AEP and typical-set cardinality / `minCover` results
-      in this model, reusing Phase D's i.i.d. theorems as warm-up lemmas
-      where appropriate.
-    - Update the transcription cross-references so the unqualified Theorems
-      3 and 4 entries are only marked complete once this phase lands. At the
-      end of Phase D, add interim cross-references such as
-      "Theorem 3 (i.i.d. case): `aep_iid` in `Shannon/Entropy/AEP.lean`"
-      and a matching entry for Theorem 4, so partial progress is visible in
-      the transcription between phases.
-3. Block entropy definitions.
-    - `G (M : FiniteStateSource S A) (N : ℕ+) : ℝ :=`
-      `entropyBits (outputDist M N) / N`
-    - `F (M : FiniteStateSource S A) (N : ℕ+) : ℝ` = entropy (base 2) of the
-      `N`-th emitted symbol conditional on the preceding `N − 1` emitted
-      symbols, defined from the output-block law.
-    - `entropyRate (M : FiniteStateSource S A) (hπ : IsStationarySource M)`
-      is the common limit of `G_N` and `F_N`.
-    - For visible-state sources only, prove a closed-form bridge from that
-      generic limit to the stationary one-step average.
-4. Theorem 5. For a stationary finite-state source:
-    - `G_monotone_decreasing`: `G (N + 1) ≤ G N`
-    - `G_tendsto_entropyRate`
-5. Theorem 6. Algebraic identities:
-   - `F_eq_NG_sub_prev`: `F N = N · G N − (N − 1) · G (N − 1)`
-   - `G_eq_avg_F`:
-     `G N = (1 / N) · ∑ n ∈ Finset.range N, F (n + 1)`
-   - `F_le_G`
-   - `F_monotone_decreasing`
-   - `F_tendsto_entropyRate`
-6. Theorem 7 (data processing, transducer form).
-    - Model a deterministic finite-state transducer with fixed initial
-      state and emitted output blocks.
-    - Form the product state space `(sourceState × transducerState)` to show
-      that the output process is again a finite-state statistical source in
-      Shannon's sense.
-    - Prove a per-block entropy inequality first, then pass to the
-      `G_N`-limit to show that output entropy rate is no larger than input
-      entropy rate, with equality for non-singular transducers.
-7. Testing.
-    - New test files `ShannonTest/Entropy/FiniteStateSource.lean`,
-      `ShannonTest/Entropy/EntropyRate.lean`,
-      `ShannonTest/Entropy/Transducer.lean`.
-    - Cases: concrete 2-state Markov chain with transition matrix
-      `[[0.8, 0.2], [0.4, 0.6]]`, encoded as a visible-state
-      `FiniteStateSource`; use a stationary-init fixture for the entropy-rate
-      theorems and a separate exploratory fixture for `exists_stationary`;
-      `G N`, `F N` evaluated at `N = 1, 2, 3, 4` and compared against
-      hand-computed values; product-state closure sanity check for a
-      deterministic transducer; transducer example where a merging
-      transducer strictly decreases entropy rate.
-    - `make check` green.
-8. Verso book update.
-   - New chapter `Book/FiniteStateSources.lean` on Shannon's
-     state-space source model, stationary distributions, and product-state
-     constructions.
-   - Update `Book/IIDAndAEP.lean` to mark Phase D as the i.i.d. warm-up
-     special case.
-   - New chapter `Book/FiniteStateAEP.lean` on the visible-state
-      finite-state versions of Theorems 3 and 4.
-   - New chapter `Book/PerSymbolEntropy.lean` on `G_N`, `F_N`,
-     Theorems 5 and 6.
-   - New chapter `Book/DataProcessing.lean` on the transducer form of
-     Theorem 7; tie back to the information-form DPI from Phase C.
-   - Final chapter `Book/Conclusion.lean` summarizes scope covered
-     and explicitly lists Phase F items as future work.
+Theorem-level deliverables (names match the detailed plan):
 
-Files created: `Shannon/Entropy/FiniteStateSource.lean`,
-`Shannon/Entropy/EntropyRate.lean`, `Shannon/Entropy/Transducer.lean`,
-matching tests, new Book chapters.
+- Theorem 3 upgrade: `aep_finiteState` (visible-state Markov, positive
+  transitions).
+- Theorem 4 upgrade: `typicalSet_finiteState_card_le`,
+  `typicalSet_finiteState_card_ge`, `minCoverFS`,
+  `tendsto_logb_minCover_finiteState`.
+- Theorem 5: `G_monotone_decreasing`, `G_tendsto_entropyRate`.
+- Theorem 6: `F_eq_NG_sub_prev`, `G_eq_avg_F`, `F_le_G`,
+  `F_monotone_decreasing`, `F_tendsto_entropyRate`.
+- Theorem 7: `entropyRate_compose_le`,
+  `entropyRate_compose_eq_of_nonSingular`.
+
+Design decisions locked in (full rationale in the detailed plan):
+
+- Stationary-distribution existence via Cesàro averaging, not Brouwer.
+  Mathlib 4.29 has no Brouwer fixed-point theorem and
+  `Mathlib.LinearAlgebra.Matrix.Stochastic` exposes only the row/column
+  stochastic definitions, so Phase E does the averaged-iterates construction
+  on the compact finite-dimensional simplex directly.
+- Theorems 3 and 4 upgraded only for the visible-state Markov subclass under
+  `HasPositiveTransitions`. Fully hidden-state AEP and general-irreducible-
+  aperiodic AEP remain Phase F.
+- `F_N` defined as `condEntropyBits` on the last-coordinate factorization of
+  `outputDist M N` (Shannon-faithful); the algebraic identity
+  `F_N = N · G_N − (N − 1) · G_{N−1}` is a theorem, not the definition.
+- `entropyRate` defined via `Classical.choose (G_converges M hπ)`, so its
+  definition does not forward-reference the named convergence theorem.
+- AEP proof route is convergence-in-probability via `G_N → H` and bounded-
+  convergence / Cesàro-in-probability; variance-Chebyshev is a recorded
+  fallback.
 
 ## Phase F: Out of scope
 

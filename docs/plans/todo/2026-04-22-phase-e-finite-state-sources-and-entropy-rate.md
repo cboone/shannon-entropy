@@ -197,14 +197,64 @@ The output distribution is built by iterated kernel composition. The trajectory 
 /-- Joint distribution of an initial state together with `N` successive
 transition records `(nextState, emittedSymbol)`, starting from `M.init`. -/
 def trajectoryDist {S A : Type} [Fintype S] [Fintype A]
-    (M : FiniteStateSource S A) (N : ℕ) : ProbDist (S × (Fin N → (S × A))) := ...
+    (M : FiniteStateSource S A) : (N : ℕ) → ProbDist (S × (Fin N → (S × A)))
+  | 0 =>
+    -- Base case: only the initial state, no transitions yet.
+    relabelProb (Equiv.prodPUnit _).symm M.init
+      |>.relabelProb (Equiv.refl S |>.prodCongr (Equiv.ofUnique (Fin 0 → (S × A)) _))
+  | N + 1 => by
+    -- Inductive step: given trajectoryDist M N : ProbDist (S × (Fin N → (S × A))),
+    -- run one more step from the current state (the last recorded transition's
+    -- first component, or init if N = 0) and snoc the new record.
+    ...
 
-/-- Output-block distribution: marginalize the hidden-state trajectory. -/
+/-- Output-block distribution: marginalize the hidden-state trajectory to keep
+only the emitted-symbol second-coordinates of each transition record. -/
 def outputDist {S A : Type} [Fintype S] [Fintype A]
-    (M : FiniteStateSource S A) (N : ℕ) : ProbDist (Fin N → A) := ...
+    (M : FiniteStateSource S A) (N : ℕ) : ProbDist (Fin N → A) :=
+  -- Pushforward of trajectoryDist along `(s₀, path) ↦ fun i => (path i).2`.
+  relabelProb ... (trajectoryDist M N) -- or an explicit pushforward construction
+
+/-- Named simp lemmas lining up with Phase D's `iidDist_apply` flavor: -/
+@[simp] lemma trajectoryDist_zero_apply {S A : Type} [Fintype S] [Fintype A]
+    (M : FiniteStateSource S A) (s : S) (f : Fin 0 → (S × A)) :
+    trajectoryDist M 0 (s, f) = M.init s := ...
+
+@[simp] lemma trajectoryDist_succ_apply {S A : Type} [Fintype S] [Fintype A]
+    (M : FiniteStateSource S A) (N : ℕ)
+    (s₀ : S) (path : Fin (N + 1) → (S × A)) :
+    trajectoryDist M (N + 1) (s₀, path) =
+      trajectoryDist M N (s₀, fun i => path i.castSucc)
+        * M.step (Fin.lastRecState s₀ path) (path (Fin.last N)) := ...
+
+@[simp] lemma outputDist_apply {S A : Type} [Fintype S] [Fintype A]
+    (M : FiniteStateSource S A) (N : ℕ) (w : Fin N → A) :
+    outputDist M N w = ∑ s, ∑ path ∈ pathsEmitting w, trajectoryDist M N (s, path) := ...
 ```
 
-The simplex proofs for both follow the Phase D `iidDist` pattern: the joint factors as a product of kernel-step masses, sums to 1 by repeated `prob_sum_eq_one`. `trajectoryDist` is built by induction on `N` with `composeProb`-style factorization, threading the initial-state mass through each step; the marginalization to `outputDist` then collapses the state-pair records down to their second coordinates. Budget ≈ 100 lines for both definitions and their `apply` simp lemmas; the earlier 50-line estimate underweighted the sigma-to-product relabeling needed at each induction step.
+The helper `Fin.lastRecState s₀ path := if N = 0 then s₀ else (path (Fin.last (N-1))).1` extracts the "current" hidden state from a trajectory record (either the initial state or the first coordinate of the last transition record); `pathsEmitting w := {path | ∀ i, (path i).2 = w i}` is the set of state-paths compatible with an output word.
+
+The simplex proofs follow the Phase D `iidDist` pattern: the joint factors as a product of kernel-step masses, sums to 1 by repeated `prob_sum_eq_one`. `trajectoryDist` is built by induction on `N` with `composeProb`-style factorization, threading the initial-state mass through each step; `outputDist` is the `A`-pushforward collapsing the state-pair records to their second coordinates. Budget ≈ 100 lines for both definitions and their `apply` simp lemmas; the earlier 50-line estimate underweighted the sigma-to-product relabeling needed at each induction step.
+
+The `step` kernel's induced state-marginal transition is separately named because Phase E's stationary-distribution construction (Task 2a) iterates it:
+
+```lean
+/-- The next-state kernel extracted from the joint transition/emission kernel:
+forgets the emitted symbol and keeps only the state marginal. -/
+def nextStateKernel {S A : Type} [Fintype S] [Fintype A]
+    (step : S → ProbDist (S × A)) (s : S) : ProbDist S :=
+  marginalFst (step s)
+
+/-- The one-step state-marginal transition `T : ProbDist S → ProbDist S` used
+in the Cesàro construction of a stationary distribution. -/
+def nextState {S A : Type} [Fintype S] [Fintype A]
+    (step : S → ProbDist (S × A)) (π : ProbDist S) : ProbDist S :=
+  composeProb π (nextStateKernel step)
+    |>.relabelProb (Equiv.sigmaEquivProd S S).symm |>.marginalSnd
+-- or a direct construction; see Task 2a.
+```
+
+`nextStateKernel` is the named public export that Task 2a (existence of a stationary distribution) iterates. Phase E's roadmap entry listed it explicitly; surfacing it avoids re-deriving the state-marginal inside each theorem that needs it.
 
 Stationarity:
 
@@ -225,20 +275,19 @@ def IsVisibleMarkov {A : Type} [Fintype A]
   ∀ s s' a, a ≠ s' → M.step s (s', a) = 0
 ```
 
-#### 2a. Existence of a stationary distribution (Task 1c in the roadmap)
+#### 2a. Existence of a stationary distribution
 
-Use the averaged-iterates (Cesàro) construction. Let `T : ProbDist S → ProbDist S` be the state-marginal transition:
+Use the averaged-iterates (Cesàro) construction. Notation: `T : ProbDist S → ProbDist S` is the state-marginal transition (defined above as `nextState`); `T^k π₀` is the iterated push-forward; `π_N := (1/N) * ∑ k ∈ Finset.range N, T^k π₀` is the Cesàro average.
 
 ```lean
-private def nextState {S A : Type} [Fintype S] [Fintype A]
-    (step : S → ProbDist (S × A)) (π : ProbDist S) : ProbDist S := by
-  refine ⟨fun s' => ∑ s, π s * ∑ a, (step s) (s', a), ?_⟩
+/-- Cesàro average of `N` iterated one-step transitions starting from `π₀`. -/
+def cesaroAverage {S A : Type} [Fintype S] [Fintype A]
+    (step : S → ProbDist (S × A)) (π₀ : ProbDist S) (N : ℕ+) : ProbDist S := by
+  refine ⟨fun s => (1 / (N : ℝ)) * ∑ k ∈ Finset.range (N : ℕ),
+            ((nextState step)^[k] π₀) s, ?_⟩
+  -- sum-of-simplex-vectors / positive-scalar closure of the simplex
   ...
-```
 
-Iterate: `T^k π` is the state distribution after `k` steps. Cesàro average `π_N := (1/N) * ∑ k ∈ Finset.range N, T^k π₀`. The simplex is a compact subset of `ℝ^{Fintype.card S}`, so `(π_N)` has a convergent subsequence (Bolzano-Weierstrass). Any limit `π̄` satisfies `T π̄ = π̄` by a Cesàro-difference telescoping argument (`T π_N - π_N → 0` in the simplex).
-
-```lean
 /-- Existence of a stationary distribution for any finite-state source: the Cesàro
 average of iterated transitions has a convergent subsequence whose limit is fixed. -/
 theorem exists_stationary {S A : Type} [Fintype S] [Fintype A]
@@ -246,17 +295,20 @@ theorem exists_stationary {S A : Type} [Fintype S] [Fintype A]
     ∃ π : ProbDist S, IsStationary π M.step := ...
 ```
 
-Proof sketch:
+Proof outline, with the Mathlib lemma names each step will reach for:
 
-1. Define `cesaroAverage N π₀ : ProbDist S` as `(1/N) * ∑ k ∈ Finset.range N, T^k π₀` for `N ≥ 1`.
-2. Show the simplex `{p : S → ℝ | (∀ s, 0 ≤ p s) ∧ ∑ s, p s = 1}` is compact in `S → ℝ` (finite-dimensional, closed, bounded).
-3. Extract a convergent subsequence via `IsCompact.tendsto_subseq` (Mathlib `Mathlib/Topology/Sequences.lean`).
-4. Show `T (cesaroAverage N π₀) - cesaroAverage N π₀ = (1/N) * (T^N π₀ - π₀) → 0`.
-5. By continuity of `T`, the limit `π̄` satisfies `T π̄ = π̄`.
+1. **Simplex compactness.** The simplex `Δ := {p : S → ℝ | (∀ s, 0 ≤ p s) ∧ ∑ s, p s = 1}` sits inside the product space `S → ℝ` (topologized via `Pi.topologicalSpace`). Bounded-and-closed gives compactness: `isClosed_setOf_sum_eq_one ∩ isClosed_setOf_forall_nonneg` closes the predicate, `Bornology.isBounded_pi` bounds it by `fun _ => 1`, and `IsCompact.of_isClosed_subset` (or, at finite dimension, `Metric.isCompact_iff_isClosed_bounded`) closes it out. `[Fintype S]` ensures `S → ℝ` is finite-dimensional, so `ProperSpace` is automatic.
+2. **Cesàro iterates land in the simplex.** Each `T^k π₀` is a `ProbDist S`; convex combinations of simplex points are simplex points (Minkowski convexity on the probability simplex). So the Cesàro sequence `(π_N)` is entirely in `Δ`.
+3. **Subsequence extraction.** `IsCompact.tendsto_subseq` (`Mathlib/Topology/Sequences.lean:268`) gives a strictly-monotone `φ : ℕ → ℕ` and a limit `π̄ ∈ Δ` such that `Tendsto (fun N => π_{φ N}) atTop (𝓝 π̄)`.
+4. **Cesàro difference vanishes.** Telescoping gives `T (π_N) - π_N = (1/N) · (T^N π₀ - π₀)`. Since `T^N π₀` and `π₀` both lie in `Δ` (bounded), the difference is `O(1/N)` in every coordinate, so `Tendsto (fun N => T (π_N) - π_N) atTop (𝓝 0)` (`tendsto_const_div_atTop_nhds_zero_nat` coordinate-by-coordinate).
+5. **Continuity of `T`.** `T` is a finite linear combination of finite sums, hence continuous as a map `Δ → Δ`. Use `Continuous.finset_sum` and `continuous_pi` (both `Mathlib/Topology/Algebra/InfiniteSum/Basic.lean` / `Mathlib/Topology/Constructions.lean`).
+6. **Pass to the limit.** Apply `Tendsto.comp` of `T`'s continuity with the subseq limit to get `Tendsto (fun N => T (π_{φ N})) atTop (𝓝 (T π̄))`. Combine with step 4 to conclude `T π̄ = π̄`, i.e. `IsStationary π̄ M.step`.
 
-Budget this proof carefully. The simplex-compactness and subsequence extraction are ≈ 30 lines; the Cesàro-difference is ≈ 20 lines; wiring them together is ≈ 20 lines. If the `IsCompact.tendsto_subseq` route in Mathlib 4.29 has awkward coercions for finite-dimensional `S → ℝ`, fall back to a direct Bolzano-Weierstrass-style extraction via `Nat.rec` on each coordinate of `S`, extracting a convergent subsequence per coordinate and then diagonalizing. This fallback is ≈ 60 lines but avoids Mathlib topology glue.
+Budget: simplex compactness ≈ 25 lines; Cesàro iterate well-definedness ≈ 15 lines; subsequence extraction + continuity wire-up ≈ 20 lines; Cesàro-difference telescoping ≈ 20 lines; total ≈ 80 lines (slightly above the roadmap's 50-line estimate, since the simplex closedness predicate needs to be spelled out).
 
-Open question for execution: does Mathlib 4.29 supply `BddAbove`/`compact` / subsequence extraction for `S → ℝ` with `[Fintype S]` cleanly enough to make the 30-line path viable? If the elaborator stalls on Pi-type instance search, use the coordinate-diagonal fallback.
+Fallback route if the `Pi.topologicalSpace` / `IsCompact.tendsto_subseq` path hits elaborator friction: do the Bolzano-Weierstrass extraction coordinate-by-coordinate. For each `s : S`, the coordinate projection `π_N s ∈ [0, 1]` is a bounded real sequence, so `tendsto_subseq_of_bounded` (`Mathlib/Topology/Instances/Real.lean`) extracts a convergent subsequence. Diagonalize over the finite `S` via `Fintype.induction_empty_option` or a direct nested extraction. The fallback is ≈ 60 lines and avoids any Pi-type instance search.
+
+Open question for execution: does Mathlib 4.29 supply `IsCompact.tendsto_subseq` cleanly on `S → ℝ` with `[Fintype S]` without elaborator stalls on `ProperSpace`/`SeqCompactSpace` instance inference? If so, take the 80-line path; if the elaborator stalls, use the coordinate-diagonal fallback. Record the resolution in Task 2c's commit message.
 
 #### 2b. Structural constructors: `ofIID` and `ofVisibleMarkov`
 
@@ -311,23 +363,42 @@ def G {S A : Type} [Fintype S] [Fintype A]
     (M : FiniteStateSource S A) (N : ℕ+) : ℝ :=
   entropyBits (outputDist M N) / N
 
-/-- Per-symbol conditional entropy in bits: entropy of the `N`-th emitted symbol
-    given the preceding `N - 1` emitted symbols. Defined as
-    `condEntropyBits` applied to the factorized output joint
-    `(Fin (N - 1) → A) × A` obtained by splitting `outputDist M N` along its
-    last coordinate via `Fin.snocEquiv` / `Fin.lastEquiv`. For `N = 1` the
-    conditioning alphabet is `Fin 0 → A` (a singleton), so `F M 1 = G M 1`
-    by definitional reduction. -/
-def F {S A : Type} [Fintype S] [Fintype A]
-    (M : FiniteStateSource S A) (N : ℕ+) : ℝ := ...
+/-- The length-`N` output block rewritten as a `(prefix, last)` joint, obtained
+    by splitting the `Fin N`-coordinate at its last index via `Fin.snocEquiv`. -/
+def outputDistSnoc {S A : Type} [Fintype S] [Fintype A]
+    (M : FiniteStateSource S A) (N : ℕ) :
+    ProbDist ((Fin N → A) × A) :=
+  -- Pushforward along `Equiv.piFinSuccAbove` at `Fin.last N` (or the equivalent
+  -- `(Fin.snocEquiv (fun _ => A))⁻¹`) so the last-coordinate marginalizes
+  -- cleanly; concretely, relabel `outputDist M (N + 1)` via
+  -- `Fin.snocEquiv (fun _ : Fin (N + 1) => A)`.
+  relabelProb (Fin.snocEquiv (fun _ : Fin (N + 1) => A)).symm (outputDist M (N + 1))
 
-/-- Helper: the `G`-sequence converges. Proved first (monotone decreasing +
-    bounded below by zero via Gibbs) so that `entropyRate` can be defined as
-    `Classical.choose` of this witness. Exposed as a lemma so the definition of
-    `entropyRate` does not forward-reference a theorem. -/
+/-- Per-symbol conditional entropy in bits: entropy of the `N`-th emitted symbol
+    given the preceding `N - 1` emitted symbols. Defined as `condEntropyBits`
+    on the factorized output joint from `outputDistSnoc`. For `N = 1` the
+    prefix alphabet is `Fin 0 → A` (a singleton), so `F M 1 = G M 1`
+    reduces definitionally to the block-0 case. -/
+def F {S A : Type} [Fintype S] [Fintype A]
+    (M : FiniteStateSource S A) (N : ℕ+) : ℝ :=
+  condEntropyBits (outputDistSnoc M (N - 1))
+-- With the `Fin.snocEquiv` convention, `outputDistSnoc M (N - 1)` is the joint
+-- `((Fin (N - 1) → A) × A)` distributed as the first `N - 1` symbols paired
+-- with the `N`-th. `condEntropyBits` then reads as `H(last | prefix)` in bits.
+
+/-- Helper: the `G`-sequence is antitone (Theorem 5 monotonicity) and bounded
+    below by zero (Gibbs nonneg), so `tendsto_atTop_of_antitone` on `ℝ`
+    produces a limit. Proved first so that `entropyRate` can be defined as
+    `Classical.choose` of this witness without forward-referencing the named
+    convergence theorem. -/
 theorem G_converges {S A : Type} [Fintype S] [Fintype A]
     (M : FiniteStateSource S A) (hπ : IsStationarySource M) :
-    ∃ L : ℝ, Tendsto (fun N : ℕ+ => G M N) atTop (𝓝 L) := ...
+    ∃ L : ℝ, Tendsto (fun N : ℕ+ => G M N) atTop (𝓝 L) := by
+  -- Apply `tendsto_atTop_of_antitone`
+  -- (Mathlib/Topology/Order/MonotoneConvergence.lean:212) to the antitone
+  -- `G M` (Theorem 5 monotonicity) with the `BddBelow` witness
+  -- `0 ≤ G M N` (from `entropyBits_nonneg` divided by `(N : ℝ) > 0`).
+  ...
 
 /-- Entropy rate in bits: the stationary `G`-limit. `F_tendsto_entropyRate` later
     proves this is also the `F`-limit. -/
@@ -447,11 +518,35 @@ log p(x_0, …, x_{N-1}) = log M.init(x_0) + ∑_{k=0}^{N-2} log M.step(x_k)(x_{
 
 Take expectations under the output-block law. The initial-state term contributes only `O(1/N)`. Each one-step term contributes the stationary average `-∑ s, π s · entropyBits (marginalSnd (M.step s))`, which is identified with `entropyRate M hπ` by `entropyRate_eq_stepAverage_of_visibleMarkov`.
 
-**Primary proof route: convergence in probability via `G_N → H` and a Markov-inequality tail bound.** The AEP statement is `P(|sample mean − H| ≥ ε) → 0`, which is exactly convergence in probability of the sample mean `(−log p(B_N)) / N` to `entropyRate`. Under positive transitions, the summands are uniformly bounded by `|log c|` where `c := min_{s,s'} M.step s (s', s') > 0`, so the sample mean stays in a compact interval and tightness is automatic. Combined with `G_tendsto_entropyRate` (which gives the mean of the sample mean converging to `H`) and Markov's inequality applied to `|Y_N − H|` where `Y_N := (−log p(B_N)) / N`, the typical-set mass goes to 1. This is ≈ 120–150 lines and avoids the variance-scaling bookkeeping. This matches Shannon's Section 7 argument (which is an in-probability statement, not an L² statement) and is what Theorems 3 and 4 actually need downstream.
+**Primary proof route: convergence in probability via `G_N → H` and a Markov-inequality tail bound.** The AEP statement is `P(|sample mean − H| ≥ ε) → 0`, which is exactly convergence in probability of the sample mean `Y_N := (−log₂ p(B_N)) / N` to `entropyRate M hπ`. Under positive transitions, the summands are uniformly bounded by `|log₂ c|` where `c := min_{s,s'} M.step s (s', s') > 0`, so the sample mean stays in a compact interval and tightness is automatic.
 
-**Fallback if the in-probability argument resists formalization: variance-Chebyshev.** Keep the positive-transitions hypothesis, bound the centered summands by `|log c|`, use geometric mixing to get `Var(sum) = O(N)`, and close via Chebyshev as in Phase D's i.i.d. AEP. This buys an explicit rate but costs a mixing-time lemma that is the engineering bottleneck of Phase E. Budget ≈ 250 lines if this route is taken.
+Step-by-step, with Mathlib lemma names:
 
-Pick the in-probability route first; fall back to variance-Chebyshev only if Markov + tightness runs into a concrete obstruction (e.g., the block-law mean identity is harder to state than expected). Record the resolution in Task 3c's commit message.
+1. **Pointwise identity.** Under visibility, `log₂ (outputDist M N w) = log₂ π(w 0) + ∑_{k=0}^{N-2} log₂ M.step (w k) (w (k+1), w (k+1))`. State as `outputDist_logb_eq_sum_visibleMarkov` (private helper). Proof uses `isVisibleMarkov_ofVisibleMarkov` and the induction on `N` from `trajectoryDist_succ_apply`.
+2. **Expected value of `Y_N` is `G M N`.** Taking the expectation termwise, `E_{w ∼ outputDist M N}[Y_N] = entropyBits (outputDist M N) / N = G M N`. Closed by `entropyBits_eq_sum_negMulLog` (from `Bits.lean`) combined with Step 1.
+3. **Uniform boundedness.** Define `logCmin := −log₂ c > 0`. Each summand `−log₂ M.step (x_k) (x_{k+1}, x_{k+1})` is in `[0, logCmin]` since `M.step (...) ∈ [c, 1]`. So `Y_N ∈ [0, logCmin]` for every `N` and every output word in the support. This gives a deterministic `|Y_N − E[Y_N]| ≤ logCmin` a.s. bound — a one-liner via `abs_sub_le_of_le_of_le`.
+4. **Mean convergence.** `E[Y_N] = G M N → entropyRate M hπ` by Theorem 5 (`G_tendsto_entropyRate`).
+5. **Markov / tightness tail.** For `ε > 0` and `N` large enough that `|G M N − entropyRate M hπ| < ε / 2`, decompose:
+
+   ```text
+   P(|Y_N − entropyRate M hπ| ≥ ε)
+     ≤ P(|Y_N − E[Y_N]| ≥ ε / 2)           -- triangle
+     ≤ ε / 2 · 1_{logCmin ≥ ε / 2} + 0 · 1_{logCmin < ε / 2}
+   ```
+
+   …but the deterministic bound Step 3 does *not* directly imply `P(|Y_N − E[Y_N]| ≥ ε / 2) → 0`. So Step 3 alone is insufficient; we additionally need *either* a variance bound (which pulls Chebyshev back in as a sub-argument) *or* a direct Cesàro-style in-probability argument. Phase E takes the latter:
+
+   **Cesàro-in-probability via `G_eq_avg_F` + `F_tendsto_entropyRate`.** The key insight is that `Y_N = (1/N) · ∑_{k=0}^{N-1} Z_k` for centered-around-stationarity summands `Z_k` whose conditional means under the chain are exactly the `F_k` sequence. Theorem 6's `F_tendsto_entropyRate` combined with the Cesàro-in-probability lemma (`Filter.Tendsto.cesaro` or a direct `Finset.range`-sum argument) gives `Y_N → entropyRate M hπ` in probability under the output-block law.
+
+   Concretely, invoke the bounded-convergence theorem: since the `Z_k` are uniformly bounded (Step 3) and converge in mean under stationarity (`condEntropyBits`-valued, from the `F` definition via `Fin.snocEquiv`), the Cesàro average converges both in mean and in probability (`MeasureTheory.integral_tendsto_of_tendsto_of_bounded` on the bounded-convergence side, plus `ProbabilityTheory.tendsto_of_tendsto_and_tight` on the probability side).
+
+6. **Conclude.** `P(|Y_N − entropyRate M hπ| < ε) → 1` means the typical-set mass under `outputDist M N` tends to `1`, so for every `δ > 0` there is `N₀` with typical-set mass `≥ 1 − δ` for `N ≥ N₀`. That is the statement of `aep_finiteState`.
+
+Budget: ≈ 120–180 lines. Step 5 is the core of the argument and is the most likely place to need backup if the `Cesàro` lemma is absent from Mathlib 4.29 in usable form; a direct `ε/N` argument via `Finset.range_succ` on the cumulative deviation is a 40-line fallback.
+
+**Fallback if the in-probability argument resists formalization: variance-Chebyshev.** Keep the positive-transitions hypothesis, bound the centered summands by `|log c|`, use geometric mixing to get `Var(sum) = O(N)`, and close via Chebyshev as in Phase D's i.i.d. AEP. This buys an explicit rate but costs a mixing-time lemma that is the engineering bottleneck of Phase E. Budget ≈ 250 lines if this route is taken, and likely pulls in a Doeblin-contraction helper in `Shannon/Entropy/MixingBounds.lean` (see the Open Questions block).
+
+Pick the in-probability route first; fall back to variance-Chebyshev only if Markov + tightness runs into a concrete obstruction (e.g., the Cesàro-in-probability step needs a mixing argument that is no simpler than the variance-scaling argument it was meant to replace). Record the resolution in Task 3c's commit message.
 
 #### 3d. Theorem 4 upgrade: typical-set cardinality and `minCover_finiteState`
 
@@ -500,15 +595,37 @@ structure FiniteStateTransducer (T A B : Type) [Fintype T] [Fintype A] [Fintype 
   step : T → A → (T × B)
 
 /-- Composition: driving a transducer by a source gives a new finite-state source
-on the product state space, emitting the transducer's output alphabet. -/
+on the product state space, emitting the transducer's output alphabet. The composed
+initial distribution places all of its `T`-coordinate mass on `tr.init`; the composed
+step kernel runs one source step, then deterministically applies the transducer
+update to get the new `(S × T)` state together with the emitted `B` symbol. -/
 def compose {S A : Type} [Fintype S] [Fintype A]
-    {T B : Type} [Fintype T] [Fintype B]
+    {T B : Type} [Fintype T] [Fintype B] [DecidableEq T]
     (M : FiniteStateSource S A) (tr : FiniteStateTransducer T A B) :
-    FiniteStateSource (S × T) B := ...
+    FiniteStateSource (S × T) B where
+  init :=
+    -- source marginal `M.init` paired with a Dirac at `tr.init`:
+    prodDist M.init ⟨fun t => if t = tr.init then 1 else 0, by ...⟩
+  step := fun ⟨s, t⟩ => by
+    -- draw `(s', a) ← M.step s`, then apply `(t', b) := tr.step t a`
+    -- deterministically and emit `((s', t'), b)`.
+    refine ⟨fun x : (S × T) × B => ?_, ?_⟩
+    · -- joint mass: sum over the input symbol a that maps to x.2 via tr.step t
+      exact ∑ a : A, if tr.step t a = (x.1.2, x.2)
+              then (M.step s) (x.1.1, a) else 0
+    · ...  -- nonneg + sums to 1 by splitting on the transducer image
 
-/-- Deterministic block map induced by running the transducer on an input word. -/
+/-- Deterministic block map induced by running the transducer on an input word
+starting from the fixed initial transducer state. -/
 def blockMap {T A B : Type} [Fintype T] [Fintype A] [Fintype B]
-    (tr : FiniteStateTransducer T A B) (N : ℕ+) : (Fin N → A) → (Fin N → B) := ...
+    (tr : FiniteStateTransducer T A B) (N : ℕ+) : (Fin N → A) → (Fin N → B) :=
+  -- Run the transducer from `tr.init`, emitting one symbol per input symbol.
+  fun w i =>
+    (Fin.foldl (N : ℕ) (fun p a => let (t', b) := tr.step p.1 a; (t', b))
+      (tr.init, default) (fun j => w ⟨j, by omega⟩)).2
+-- Cleaner presentation uses an auxiliary `runFrom : T → (Fin N → A) → (Fin N → (T × B))`
+-- that records the full transducer trajectory; `blockMap` is its second-coordinate
+-- projection. The recorded trajectory is also what `IsNonSingular` quantifies over.
 
 /-- Per-block entropy cannot increase under a deterministic transducer. -/
 theorem G_compose_le {S A : Type} [Fintype S] [Fintype A]
@@ -560,25 +677,49 @@ Create four new test files, mirroring the per-symbol discipline from Phase D:
 Per-symbol mirrors plus concrete tests on the plan's two-state example. Build:
 
 ```lean
-/-- Two-state transition matrix `[[0.8, 0.2], [0.4, 0.6]]` as a visible Markov chain. -/
-def testChainStep : Fin 2 → ProbDist (Fin 2) :=
-  fun s => ⟨fun s' => if s = 0 then (if s' = 0 then 0.8 else 0.2) else (if s' = 0 then 0.4 else 0.6), ...⟩
+/-- Two-state transition matrix `[[0.8, 0.2], [0.4, 0.6]]` as a visible Markov
+transition kernel. Row `s = 0`: `P(s' = 0) = 0.8`, `P(s' = 1) = 0.2`. Row `s = 1`:
+`P(s' = 0) = 0.4`, `P(s' = 1) = 0.6`. -/
+def testChainStep : Fin 2 → ProbDist (Fin 2) := fun s =>
+  ⟨fun s' => match s, s' with
+    | 0, 0 => 4 / 5     -- 0.8
+    | 0, 1 => 1 / 5     -- 0.2
+    | 1, 0 => 2 / 5     -- 0.4
+    | 1, 1 => 3 / 5,    -- 0.6
+  by
+    constructor
+    · intro s'; match s, s' with | 0, 0 | 0, 1 | 1, 0 | 1, 1 => norm_num
+    · match s with | 0 | 1 => simp [Fin.sum_univ_two]; norm_num⟩
 
-def stationaryTestChain : FiniteStateSource (Fin 2) (Fin 2) := ofVisibleMarkov
-  (init := stationaryDistOfTestChain)
-  (K := testChainStep)
+/-- The stationary distribution of `testChainStep`: solving π · P = π gives
+`π 0 = 2/3`, `π 1 = 1/3`. Derivation: stationarity says
+`π 0 = 0.8 · π 0 + 0.4 · π 1`, which simplifies to `0.2 · π 0 = 0.4 · π 1`,
+or `π 0 = 2 · π 1`. Combined with `π 0 + π 1 = 1`, this gives
+`π 0 = 2/3` and `π 1 = 1/3`. -/
+def stationaryTestDist : ProbDist (Fin 2) :=
+  ⟨fun s => match s with | 0 => 2 / 3 | 1 => 1 / 3, by
+    constructor
+    · intro s; match s with | 0 | 1 => norm_num
+    · simp [Fin.sum_univ_two]; norm_num⟩
 
-def exploratoryTestChain : FiniteStateSource (Fin 2) (Fin 2) := ofVisibleMarkov
-  (init := uniformPNat 2)
-  (K := fun s => ⟨fun s' => if s = 0 then (if s' = 0 then 0.8 else 0.2) else (if s' = 0 then 0.4 else 0.6), ...⟩)
+/-- The Phase E test target: a stationary visible-state Markov chain with the
+entropy rate `(2/3) · h₂(0.8) + (1/3) · h₂(0.4) ≈ 0.80` bits/symbol. -/
+def stationaryTestChain : FiniteStateSource (Fin 2) (Fin 2) :=
+  ofVisibleMarkov (init := stationaryTestDist) (K := testChainStep)
+
+/-- An exploratory non-stationary version (uniform initial) used as a
+test target for `exists_stationary`: verifies that the Cesàro construction
+terminates on a non-trivial input. -/
+def exploratoryTestChain : FiniteStateSource (Fin 2) (Fin 2) :=
+  ofVisibleMarkov (init := uniformPNat 2) (K := testChainStep)
 ```
 
 Verify:
 
-1. `stationaryTestChain` and `exploratoryTestChain` are valid sources (simplex).
-2. The stationary distribution of `testChainStep` is `π = (2/3, 1/3)` (derived from `0.4 / (0.4 + 0.2) = 2/3` and `0.2 / (0.4 + 0.2) = 1/3`). Check `IsStationarySource stationaryTestChain`.
-3. `outputDist stationaryTestChain 0 = ...` and `outputDist stationaryTestChain 1 = ...` give the right block marginals.
-4. `exists_stationary exploratoryTestChain` produces a witness; pattern-match on the witness and sanity-check the first coordinate.
+1. `stationaryTestChain` and `exploratoryTestChain` are valid sources (simplex). Established by `match`-exhaustion and `norm_num` inside the constructors.
+2. `IsStationarySource stationaryTestChain`: the stationary constraint `π · P = π` with `π = (2/3, 1/3)` and `P` the row-stochastic matrix above checks pointwise by `decide` or `norm_num` on each of the two components.
+3. `outputDist stationaryTestChain 1 = stationaryTestDist` (single-symbol marginal) and `outputDist stationaryTestChain 2` matches the hand-computed joint over `Fin 2 × Fin 2`: `P(00) = (2/3)·(4/5)`, `P(01) = (2/3)·(1/5)`, `P(10) = (1/3)·(2/5)`, `P(11) = (1/3)·(3/5)`.
+4. `exists_stationary exploratoryTestChain` produces a witness; pattern-match on the witness, confirm `∃ π : ProbDist (Fin 2), IsStationary π exploratoryTestChain.step` by destructing the existential. The specific concrete witness does not matter for this test — the point is that the definition elaborates and the `IsStationary` verification closes under the witness.
 
 #### 5c. `ShannonTest/Entropy/EntropyRate.lean`
 
@@ -605,18 +746,36 @@ These act as regression tests that the finite-state machinery still subsumes Pha
 Per-symbol mirrors plus a deterministic merging-transducer example:
 
 ```lean
-/-- Merging transducer: reads `Fin 4`, emits `Fin 2` by the quotient `⌊a/2⌋`. This
-is deterministic and *singular* (not injective), so Theorem 7 predicts strict
+/-- Merging transducer: stateless (`Unit`), reads `Fin 4`, emits `Fin 2` by the
+2-to-1 quotient `a ↦ if a < 2 then 0 else 1`. Deterministic and *singular*
+(the map `Fin 4 → Fin 2` is not injective), so Theorem 7 predicts strict
 entropy-rate decrease when the input has any symbol-level variability. -/
-def testMergingTransducer : FiniteStateTransducer Unit (Fin 4) (Fin 2) := ...
+def testMergingTransducer : FiniteStateTransducer Unit (Fin 4) (Fin 2) where
+  init := ()
+  step _ a := ((), if (a : ℕ) < 2 then (0 : Fin 2) else 1)
 
-example : ¬ IsNonSingular testMergingTransducer := ...
+example : ¬ IsNonSingular testMergingTransducer := by
+  -- Witness: input `0` and input `1` both emit output `0`, so the block map
+  -- is not injective on length-1 words.
+  intro h
+  have : testMergingTransducer.step () 0 = testMergingTransducer.step () 1 := by decide
+  exact absurd (h.injective ... this) (by decide)
 
 -- Entropy rate strictly decreases when fed by a uniform source on Fin 4:
-example :
+-- input is i.i.d. uniform on Fin 4 (rate = log₂ 4 = 2 bits/symbol).
+-- Pushforward of uniform under a surjective 2-to-1 map is uniform
+-- (here on Fin 2), and i.i.d. pushforward of i.i.d. is i.i.d., so the output
+-- is i.i.d. uniform on Fin 2 (rate = log₂ 2 = 1 bit/symbol).
+example
+    (hcompose : IsStationarySource
+      (compose (ofIID (uniformPNat 4)) testMergingTransducer))
+    (hiid : IsStationarySource (ofIID (uniformPNat 4))) :
     entropyRate (compose (ofIID (uniformPNat 4)) testMergingTransducer) hcompose
       < entropyRate (ofIID (uniformPNat 4)) hiid := by
-  -- input rate is 2 bits, output rate is 1 bit; strict
+  -- reduce to `1 < 2` via `entropyRate_ofIID` bridge (tests an expected
+  -- library bridge `entropyRate (ofIID p) ? = entropyBits p`; if the bridge
+  -- is not yet named, prove the two concrete values via the step-average
+  -- closed form instead).
   ...
 ```
 
@@ -723,6 +882,51 @@ Update the `Book/Introduction.lean` reading-order list to include the four new c
 - `cspell-words.txt`: run `make lint-spelling` on the landed branch and add anything flagged. Existing entries already cover `Brouwer`, `Cesaro`, `Cesàro`, `entropyrate`, `ergodicity`, `finitestate`, and `nonsingular`. Likely genuinely new: `ergodic` (the bare stem, if `ergodicity` does not cover it), `transducer`, and any namespace-style mixed-case variants such as `nonSingular` that cspell's case handling does not already accept. Avoid front-loading speculative additions; cspell will tell the truth.
 
 - Phase D `AEP.lean` cleanup: remove the six private adapter functions (`probDistToPMF`, `probDistToPMF_apply_toReal`, `probDist_integral_eq_sum`, `probDist_variance_eq_sum`, `iidDist_toPMF_eq_pi`, `iidDist_toMeasure_eq_pi`) that are now re-imported from `ProbDistMeasure.lean`. The `private` helper `iidDist_sum_apply_sample` stays in `AEP.lean` (it is i.i.d.-specific and used only inside `aep_iid`'s mean identity). This is a mechanical deletion + import edit; it rides Task 1's commit.
+
+## Mathlib lemma inventory
+
+Pre-flight list of Mathlib 4.29.0 lemmas Phase E will reach for, grouped by task. Names drawn from the Mathlib copy under `.lake/packages/mathlib/` on this worktree's toolchain. If a rename lands between now and execution, resolve via `grep` in the same tree.
+
+**Task 1 (`ProbDistMeasure` hoist):**
+
+- `PMF.ofFintype` — `Mathlib/Probability/ProbabilityMassFunction/Basic.lean`
+- `PMF.integral_eq_sum` — `Mathlib/Probability/ProbabilityMassFunction/Integrals.lean`
+- `PMF.toMeasure_apply_singleton` — `Mathlib/Probability/ProbabilityMassFunction/Basic.lean`
+- `ProbabilityTheory.variance_def'` — `Mathlib/Probability/Moments/Variance.lean`
+- `MeasureTheory.Measure.pi` — `Mathlib/MeasureTheory/Constructions/Pi.lean`
+- `MeasureTheory.Measure.bind` — `Mathlib/MeasureTheory/Measure/GiryMonad.lean`
+
+**Task 2 (`FiniteStateSource` infrastructure, stationary existence):**
+
+- `Fin.cons`, `Fin.snoc`, `Fin.consEquiv`, `Fin.snocEquiv` — `Mathlib/Data/Fin/Tuple/Basic.lean`
+- `Equiv.sigmaEquivProd`, `Equiv.prodPUnit`, `Equiv.piFinSuccAbove`, `Equiv.equivPUnit` — `Mathlib/Logic/Equiv/Basic.lean`, `Mathlib/Logic/Equiv/Fin.lean`
+- `IsCompact.tendsto_subseq` — `Mathlib/Topology/Sequences.lean:268`
+- `Continuous.finset_sum`, `continuous_pi` — `Mathlib/Topology/Algebra/InfiniteSum/Basic.lean`, `Mathlib/Topology/Constructions.lean`
+- `Bornology.isBounded_pi`, `Metric.isCompact_iff_isClosed_bounded` — `Mathlib/Topology/Bornology/Basic.lean`, `Mathlib/Topology/MetricSpace/Bounded.lean`
+- `tendsto_const_div_atTop_nhds_zero_nat` — `Mathlib/Topology/Algebra/Order/Field/Basic.lean` (or nearby; rank-1 `1 / n → 0` family)
+
+**Task 3 (`G_N`, `F_N`, Theorems 5 and 6):**
+
+- `tendsto_atTop_of_antitone` — `Mathlib/Topology/Order/MonotoneConvergence.lean:212` (used in `G_converges`, with `BddBelow` witnessed by `entropyBits_nonneg`)
+- `tendsto_atTop_ciInf` — same module, alternative formulation if `Antitone` proof is easier when bundled with the inf
+- `Classical.choose`, `Classical.choose_spec` — `Mathlib/Logic/Basic.lean`
+- `Fin.snocEquiv` (again, for `F`) — see Task 2
+- Phase C's `condEntropyBits`, `condEntropy_eq_shannon_form`, and `chain_rule` live in this library (`Shannon/Entropy/MutualInfo.lean`, `Shannon/Entropy/Joint.lean`)
+- `Filter.Tendsto.congr'` (for the final monotone-bounded-sequence + Cesàro-squeeze argument in `F_tendsto_entropyRate`) — `Mathlib/Order/Filter/Basic.lean`
+
+**Task 3c (finite-state AEP, in-probability route):**
+
+- `MeasureTheory.integral_tendsto_of_tendsto_of_bounded` (bounded convergence) — `Mathlib/MeasureTheory/Integral/DominatedConvergence.lean`
+- `Filter.Tendsto.cesaro` (if present) or `Finset.range`-direct alternative via `sum_div_nat_cast_tendsto_zero` — search Mathlib at execution time; the fallback is a direct 40-line `ε/N` proof.
+- Phase D's `chebyshev_finite` (`Shannon/Entropy/AEP.lean`) if the variance-Chebyshev fallback is needed.
+
+**Task 4 (transducer, Theorem 7):**
+
+- `Finset.card_image_le`, `Finset.card_image_iff` — `Mathlib/Data/Finset/Image.lean` (for the deterministic-pushforward entropy bound)
+- `entropyNat_le_log_card` / `entropyBits_le_log_card` (this library's `Shannon/Entropy/Properties.lean` and `Shannon/Entropy/Bits.lean`)
+- `Fin.foldl` — `Mathlib/Data/Fin/Tuple/Basic.lean` (for `blockMap` construction)
+
+This is a planning reference, not a commitment: if Mathlib has moved lemmas around by the time Phase E executes, the implementer resolves the drift via `grep` and updates the list in-place as part of Task 7's roadmap sync.
 
 ## Critical files
 
