@@ -15,6 +15,7 @@ cboone
 Cesaro
 Cesàro
 Chebyshev
+codomain
 Doeblin
 entropyrate
 ergodicity
@@ -96,6 +97,7 @@ rpow
 Schur
 shannontest
 simpa
+snoc
 stationarity
 subseq
 subadditivity
@@ -110,6 +112,7 @@ termwise
 tikz
 typable
 typicalset
+underweighted
 Verso
 VersoManual
 versowebcomponents

@@ -17,11 +17,11 @@ Phase E upgrades the transcription-faithful Shannon model from "single distribut
 
 Implementation scope locked in for this branch: the library still introduces a general hidden-state `FiniteStateSource`, but Phase E splits the theory into two layers. Theorems 5 and 6 are stated for the output process of any stationary finite-state source, because they are block-entropy facts about `outputDist`. Theorems 3 and 4, together with the closed-form stationary entropy-rate formula, are stated only for the visible-state Markov subclass (`ofVisibleMarkov` or an equivalent `IsVisibleMarkov` hypothesis), where an output block determines the state path and the block-probability decomposition really is a sum of one-step transition logs. The fully hidden-state output-process AEP remains deferred to Phase F.
 
-The Phase D retrospective also logged three forward-looking observations that shape Phase E:
+Three design observations shape Phase E. The first is acted on from Suggestion 1 of the Phase D review (`docs/reviews/2026-04-22-formalize-phase-d-iid-aep-and-typical-sets.md`); the other two are Phase E design decisions, not retrospective items:
 
-1. **PMF / Measure bridge in `AEP.lean`.** The private adapters `probDistToPMF`, `probDist_integral_eq_sum`, `probDist_variance_eq_sum`, and `iidDist_toMeasure_eq_pi` are currently local to `AEP.lean`. Phase E's finite-state AEP wants the same bridge (finite Chebyshev on the output distribution of an `N`-block, variance-scaling for weakly-dependent sums), so the first substantive Phase E task hoists the adapter into a new `Shannon/Entropy/ProbDistMeasure.lean` shared helper. This is the retrospective's Suggestion 1 acted on.
-2. **Fintype assumption on alphabet.** Throughout Phase D, `α : Type` with `[Fintype α]`. Phase E keeps the same finiteness discipline for both the hidden state space `S` and the observed alphabet `A`; both are `Fintype` with `DecidableEq`. This matches Shannon's "finite state statistical source" definition exactly and keeps simplex arguments finite-dimensional throughout.
-3. **`typicalSet` support restriction.** Phase D's definition carries a `∀ i, 0 < p (x i)` conjunct. In the finite-state setting the public typical set is stated in terms of the actual block law `outputDist`, so the support restriction is simply `0 < outputDist M N x`. This keeps the theorem about words, not hidden-state witnesses.
+1. **PMF / Measure bridge in `AEP.lean`** (Phase D review, Suggestion 1). The private adapters `probDistToPMF`, `probDistToPMF_apply_toReal`, `probDist_integral_eq_sum`, `probDist_variance_eq_sum`, `iidDist_toPMF_eq_pi`, and `iidDist_toMeasure_eq_pi` are currently local to `AEP.lean`. Phase E's finite-state AEP wants the same bridge (finite Chebyshev on the output distribution of an `N`-block, variance-scaling for weakly-dependent sums), so the first substantive Phase E task hoists the adapters into a new `Shannon/Entropy/ProbDistMeasure.lean` shared helper.
+2. **Fintype assumption on alphabet** (Phase E design decision). Throughout Phase D, `α : Type` with `[Fintype α]`. Phase E keeps the same finiteness discipline for both the hidden state space `S` and the observed alphabet `A`; both are `Fintype` with `DecidableEq`. This matches Shannon's "finite state statistical source" definition exactly and keeps simplex arguments finite-dimensional throughout.
+3. **`typicalSet` support restriction** (Phase E design decision). Phase D's definition carries a `∀ i, 0 < p (x i)` conjunct. In the finite-state setting the public typical set is stated in terms of the actual block law `outputDist`, so the support restriction is simply `0 < outputDist M N x`. This keeps the theorem about words, not hidden-state witnesses.
 
 ### Design decisions locked in for Phase E
 
@@ -48,7 +48,7 @@ Deliver eight things in one branch:
 
 1. `Shannon/Entropy/ProbDistMeasure.lean`: hoisted shared helper carrying `probDistToPMF`, `probDist_integral_eq_sum`, `probDist_variance_eq_sum`, plus Phase E's generalized `probDist_pi_toMeasure_eq_pi` for output-block distributions of a stationary chain. The Phase D `AEP.lean` locals are replaced by re-imports from this module.
 2. `Shannon/Entropy/FiniteStateSource.lean`: the `FiniteStateSource` structure, the output-distribution constructor `outputDist`, the stationarity predicate `IsStationary`, the stationary-distribution existence witness via Cesàro averaging, and the two structural constructors (`ofIID`, `ofVisibleMarkov`) that recover Phase D's i.i.d. case and the classical visible-state Markov chain as special cases.
-3. `Shannon/Entropy/EntropyRate.lean`: generic output-process `G` (per-symbol block entropy, base 2), generic output-process `F` (per-symbol conditional entropy, base 2), `entropyRate` as the stationary `G`-limit, the visible-state closed-form lemma `entropyRate_eq_stepAverage_of_visibleMarkov`, and the Phase E statements of Theorems 5 and 6 (`G_monotone_decreasing`, `G_tendsto_entropyRate`, `F_eq_NG_sub_prev`, `G_eq_avg_F`, `F_le_G`, `F_monotone_decreasing`, `F_tendsto_entropyRate`).
+3. `Shannon/Entropy/EntropyRate.lean`: generic output-process `G` (per-symbol block entropy, base 2), generic output-process `F` (per-symbol conditional entropy, base 2, defined as `condEntropyBits` on the last-coordinate factorization of `outputDist M N`), the existence helper `G_converges` (monotone + bounded below, used to define `entropyRate` via `Classical.choose`), `entropyRate` as the stationary `G`-limit, the visible-state closed-form lemma `entropyRate_eq_stepAverage_of_visibleMarkov`, and the Phase E statements of Theorems 5 and 6 (`G_monotone_decreasing`, `G_tendsto_entropyRate`, `F_eq_NG_sub_prev`, `G_eq_avg_F`, `F_le_G`, `F_monotone_decreasing`, `F_tendsto_entropyRate`).
 4. The finite-state AEP in `EntropyRate.lean`: `aep_finiteState` (Theorem 3 upgrade), `typicalSet_finiteState_card_le`, `typicalSet_finiteState_card_ge`, `minCover_finiteState`, and `tendsto_logb_minCover_finiteState` (Theorem 4 upgrade). These are stated for stationary visible-state Markov sources under the positive-transitions hypothesis that keeps the variance bound clean; the fully hidden-state AEP is out of Phase E scope.
 5. `Shannon/Entropy/Transducer.lean`: deterministic finite-state transducer `FiniteStateTransducer`, product-state construction `compose : FiniteStateSource -> FiniteStateTransducer -> FiniteStateSource`, blockwise entropy monotonicity under deterministic pushforward, `entropyRate_compose_le` (Theorem 7, base 2), and the non-singular equality case `entropyRate_compose_eq_of_nonSingular`.
 6. Test mirrors: `ShannonTest/Entropy/{ProbDistMeasure, FiniteStateSource, EntropyRate, Transducer}.lean`, one `example` per exported symbol. Concrete numerical tests on the plan's target two-state chain with transition matrix `[[0.8, 0.2], [0.4, 0.6]]`: verify stationarity, compute entropy rate, check `G_N` and `F_N` at `N = 1, 2, 3, 4` against hand-computed values on the stationary visible-state fixture, and exercise a deterministic merging transducer to confirm the strict entropy-rate decrease in the non-injective case.
@@ -113,15 +113,20 @@ These are exact copies of the private adapters in Phase D's `AEP.lean`, lifted t
 Two additional Phase-E-specific adapters:
 
 ```lean
-/-- Pointwise product bridge: the block distribution induced by iterating a state-kernel
-    corresponds to the `Measure.pi`-style product over the hidden-state trajectory. Phase E
-    uses this to lift Phase D's `iidDist_sum_apply_sample` to the conditional-on-state
-    setting. -/
-lemma probDist_condKernel_toMeasure_eq_pi
+/-- Kernel-composition bridge: the sigma-space distribution built from a base `p` and a
+    kernel `K` corresponds to `Measure.bind` on the bundled measures. Phase E uses this
+    (via a `Sigma`-to-product relabel) to lift Phase D's `iidDist_sum_apply_sample` to
+    the conditional-on-state setting.
+
+    `composeProb` in `Shannon.Entropy.Core` has codomain `ProbDist (Sigma β)` (with the
+    dependent-type form `β : α → Type`); for Phase E the plan specializes to the constant
+    case `β a := B`, so the lemma is stated on `Sigma (fun _ : α => B)`. Callers that want
+    the product form apply the canonical `Equiv.sigmaEquivProd` via `relabelProb`. -/
+lemma probDist_condKernel_toMeasure_eq_bind
     {α β : Type} [Fintype α] [Fintype β]
     (p : ProbDist α) (K : α → ProbDist β) :
-    (probDistToPMF (composeProb p K)).toMeasure
-      = Measure.bind (probDistToPMF p).toMeasure
+    (probDistToPMF (composeProb (β := fun _ => β) p K)).toMeasure
+      = MeasureTheory.Measure.bind (probDistToPMF p).toMeasure
           (fun a => (probDistToPMF (K a)).toMeasure) := ...
 
 /-- A state-indexed variance identity: for a family `f : S → α → ℝ`,
@@ -134,9 +139,9 @@ lemma probDist_variance_eq_sum_kernel
       = ∑ a, K s a * (f s a - ∑ b, K s b * f s b) ^ 2 := ...
 ```
 
-The first (`probDist_condKernel_toMeasure_eq_pi`) is a sigma-type analog of `iidDist_toMeasure_eq_pi`; the second (`probDist_variance_eq_sum_kernel`) is a fiberwise specialization of `probDist_variance_eq_sum`. Both are short calc proofs that follow the same pattern as the existing Phase D adapters.
+The first (`probDist_condKernel_toMeasure_eq_bind`) is a `Sigma`-indexed analog of `iidDist_toMeasure_eq_pi`; the second (`probDist_variance_eq_sum_kernel`) is a fiberwise specialization of `probDist_variance_eq_sum`. Both are short calc proofs that follow the same pattern as the existing Phase D adapters. The type match is explicit: `composeProb p K : ProbDist (Sigma (fun _ => β))`, and the Phase E state-block proofs compose this with `relabelProb (Equiv.sigmaEquivProd α β)` where they want the product form `ProbDist (α × β)`.
 
-Phase D cleanup rides this commit: delete the `private` copies of `probDistToPMF`, `probDistToPMF_apply_toReal`, `probDist_integral_eq_sum`, `probDist_variance_eq_sum`, and `iidDist_toMeasure_eq_pi` from `Shannon/Entropy/AEP.lean`, add `import Shannon.Entropy.ProbDistMeasure`, and replace the usages with the re-imported names. Verify `lake build Shannon.Entropy.AEP` still compiles and `lake test` stays green; the replacement is mechanical since the adapter signatures are identical.
+Phase D cleanup rides this commit: delete the `private` copies of `probDistToPMF`, `probDistToPMF_apply_toReal`, `probDist_integral_eq_sum`, `probDist_variance_eq_sum`, `iidDist_toPMF_eq_pi`, and `iidDist_toMeasure_eq_pi` from `Shannon/Entropy/AEP.lean`, add `import Shannon.Entropy.ProbDistMeasure`, and replace the usages with the re-imported names. The downstream `private` helper `iidDist_sum_apply_sample` stays in `AEP.lean`: it is specific to the i.i.d. product and is used only by `aep_iid`'s mean identity. Phase E's finite-state AEP writes its own kernel-composition analog on top of the new `probDist_condKernel_toMeasure_eq_bind` helper rather than generalizing `iidDist_sum_apply_sample` in place. Verify `lake build Shannon.Entropy.AEP` still compiles and `lake test` stays green; the replacement is mechanical since the adapter signatures are identical.
 
 Module docstring follows the Phase B / C / D template:
 
@@ -156,9 +161,10 @@ and Phase E's finite-state AEP.
 
 - `probDist_integral_eq_sum`, `probDist_variance_eq_sum`: expectations and variances on
   the bundled measure reduce to finite sums on `ProbDist`
-- `iidDist_toMeasure_eq_pi`: the i.i.d. product corresponds to `Measure.pi`
-- `probDist_condKernel_toMeasure_eq_pi`: the kernel-composed distribution corresponds to
-  `Measure.bind`
+- `iidDist_toPMF_eq_pi`, `iidDist_toMeasure_eq_pi`: the i.i.d. product corresponds to
+  `Measure.pi`
+- `probDist_condKernel_toMeasure_eq_bind`: the sigma-indexed kernel-composed distribution
+  corresponds to `Measure.bind`
 - `probDist_variance_eq_sum_kernel`: fiberwise variance on a state-indexed kernel
 
 ## References
@@ -198,7 +204,7 @@ def outputDist {S A : Type} [Fintype S] [Fintype A]
     (M : FiniteStateSource S A) (N : ℕ) : ProbDist (Fin N → A) := ...
 ```
 
-The simplex proofs for both follow the Phase D `iidDist` pattern: the joint factors as a product of kernel-step masses, sums to 1 by repeated `prob_sum_eq_one`. Budget ≈ 50 lines for both definitions and their `apply` simp lemmas.
+The simplex proofs for both follow the Phase D `iidDist` pattern: the joint factors as a product of kernel-step masses, sums to 1 by repeated `prob_sum_eq_one`. `trajectoryDist` is built by induction on `N` with `composeProb`-style factorization, threading the initial-state mass through each step; the marginalization to `outputDist` then collapses the state-pair records down to their second coordinates. Budget ≈ 100 lines for both definitions and their `apply` simp lemmas; the earlier 50-line estimate underweighted the sigma-to-product relabeling needed at each induction step.
 
 Stationarity:
 
@@ -257,17 +263,23 @@ Open question for execution: does Mathlib 4.29 supply `BddAbove`/`compact` / sub
 Recover Phase D's i.i.d. setting and the classical visible-state Markov chain as `FiniteStateSource` special cases. `ofIID` keeps the shared source infrastructure connected to Phase D. `ofVisibleMarkov` is the theorem-bearing model for the Phase E AEP and typical-set work and provides the concrete target for the two-state chain tests.
 
 ```lean
-/-- I.i.d. source viewed as a finite-state source with single hidden state `Unit`. -/
+/-- I.i.d. source viewed as a finite-state source with single hidden state `Unit`.
+The only distribution on `Unit` is `uniformPNat 1` (Dirac on `()`); the step kernel
+pairs that Dirac with the i.i.d. draw from `p`. -/
 def ofIID {α : Type} [Fintype α] (p : ProbDist α) : FiniteStateSource Unit α where
-  init := ...
-  step s := prodDist (some trivial point mass on Unit) p
+  init := relabelProb (Equiv.equivPUnit _).symm (uniformPNat 1)  -- Dirac on `()`
+  step _ := prodDist (relabelProb (Equiv.equivPUnit _).symm (uniformPNat 1)) p
 
-/-- Visible-state Markov chain: state and emitted symbol are the same, step kernel
-produces deterministic (next_state := emitted_symbol, emitted_symbol := emitted_symbol) pairs. -/
-def ofVisibleMarkov {S : Type} [Fintype S]
+/-- Visible-state Markov chain: state and emitted symbol are the same. The step
+kernel `K` lifts to a `ProbDist (S × S)` by placing mass `K s s'` on `(s', s')` and
+zero elsewhere, so the emitted symbol is exactly the next state. -/
+def ofVisibleMarkov {S : Type} [Fintype S] [DecidableEq S]
     (init : ProbDist S) (K : S → ProbDist S) : FiniteStateSource S S where
   init := init
-  step s := ...  -- deterministic coupling of the next state and the emitted symbol
+  step s :=
+    ⟨fun x : S × S => if x.1 = x.2 then K s x.1 else 0, by
+      -- nonnegative + sums to 1 by splitting on the diagonal
+      ...⟩
 ```
 
 Key lemmas:
@@ -300,13 +312,28 @@ def G {S A : Type} [Fintype S] [Fintype A]
   entropyBits (outputDist M N) / N
 
 /-- Per-symbol conditional entropy in bits: entropy of the `N`-th emitted symbol
-    given the preceding `N - 1` emitted symbols, defined from the output-block law. -/
+    given the preceding `N - 1` emitted symbols. Defined as
+    `condEntropyBits` applied to the factorized output joint
+    `(Fin (N - 1) → A) × A` obtained by splitting `outputDist M N` along its
+    last coordinate via `Fin.snocEquiv` / `Fin.lastEquiv`. For `N = 1` the
+    conditioning alphabet is `Fin 0 → A` (a singleton), so `F M 1 = G M 1`
+    by definitional reduction. -/
 def F {S A : Type} [Fintype S] [Fintype A]
     (M : FiniteStateSource S A) (N : ℕ+) : ℝ := ...
 
-/-- Entropy rate in bits: the common stationary limit of `G_N` and `F_N`. -/
-def entropyRate {S A : Type} [Fintype S] [Fintype A]
-    (M : FiniteStateSource S A) (hπ : IsStationarySource M) : ℝ := ...
+/-- Helper: the `G`-sequence converges. Proved first (monotone decreasing +
+    bounded below by zero via Gibbs) so that `entropyRate` can be defined as
+    `Classical.choose` of this witness. Exposed as a lemma so the definition of
+    `entropyRate` does not forward-reference a theorem. -/
+theorem G_converges {S A : Type} [Fintype S] [Fintype A]
+    (M : FiniteStateSource S A) (hπ : IsStationarySource M) :
+    ∃ L : ℝ, Tendsto (fun N : ℕ+ => G M N) atTop (𝓝 L) := ...
+
+/-- Entropy rate in bits: the stationary `G`-limit. `F_tendsto_entropyRate` later
+    proves this is also the `F`-limit. -/
+noncomputable def entropyRate {S A : Type} [Fintype S] [Fintype A]
+    (M : FiniteStateSource S A) (hπ : IsStationarySource M) : ℝ :=
+  Classical.choose (G_converges M hπ)
 
 /-- Visible-state closed form: for a stationary visible-state Markov source, the
     generic entropy rate agrees with the one-step stationary average. -/
@@ -314,6 +341,10 @@ theorem entropyRate_eq_stepAverage_of_visibleMarkov {A : Type} [Fintype A]
     (M : FiniteStateSource A A) (hπ : IsStationarySource M) (hvis : IsVisibleMarkov M) :
     entropyRate M hπ = ∑ s, M.init s * entropyBits (marginalSnd (M.step s)) := ...
 ```
+
+**Definition strategy for `F` (`F_N` as a conditional entropy, not as an algebraic rearrangement).** Phase E takes `F_N := H(X_N | X_1, …, X_{N-1})` as Shannon states it, computed as `condEntropyBits` on the factorized joint built from `outputDist M N` by splitting the last coordinate. The algebraic identity `F_N = N · G_N - (N - 1) · G_{N-1}` is then a *theorem* (`F_eq_NG_sub_prev`) derived from the block-level chain rule, not the definition. Consequences: `F_le_G` reduces directly to "conditioning reduces entropy" via `condEntropy_le_entropyNat` lifted to bits; `F_monotone_decreasing` uses stationarity to shift the conditioning window; `F_eq_NG_sub_prev` is a chain-rule rearrangement.
+
+The alternative algebraic definition `F_N := N · G_N - (N - 1) · G_{N-1}` would make `F_eq_NG_sub_prev` definitional but would require reworking `F_le_G` into a block-entropy inequality (`entropyBits (outputDist M N) - entropyBits (outputDist M (N - 1)) ≤ entropyBits (outputDist M 1)`) that is messier and less faithful to Shannon's text. Phase E takes the conditional-entropy route.
 
 #### 3a. Theorem 5 (G_N convergence)
 
@@ -331,7 +362,7 @@ theorem G_tendsto_entropyRate {S A : Type} [Fintype S] [Fintype A]
 
 Proof strategy for monotonicity: the per-symbol entropy of an `(N + 1)`-block decomposes by the chain rule into the entropy of the first `N` symbols plus the conditional entropy of the last symbol. Since `F` is defined from the output-block law itself, this is a generic stationary-process argument and does not need a visible-state hypothesis. Divide by `N + 1` to get `G_{N+1} ≤ G_N`. Budget ≈ 60 lines.
 
-Limit: `G_N` is monotone decreasing and bounded below by zero (Gibbs nonnegativity). Apply monotone convergence for bounded decreasing sequences to get convergence to some limit `L`, and define `entropyRate` to be that limit. The visible-state closed form is proved separately as `entropyRate_eq_stepAverage_of_visibleMarkov`. Budget ≈ 40 lines.
+Limit: `G_N` is monotone decreasing and bounded below by zero (Gibbs nonnegativity), so `G_converges` produces an existential limit witness; `entropyRate` is `Classical.choose` of that witness, and `G_tendsto_entropyRate` is `Classical.choose_spec`. This ordering (`G_converges` first, then define `entropyRate`, then the named convergence theorem) avoids any forward-reference from the definition to its own convergence theorem. The visible-state closed form is proved separately as `entropyRate_eq_stepAverage_of_visibleMarkov`. Budget ≈ 40 lines.
 
 #### 3b. Theorem 6 (F_N identities)
 
@@ -416,9 +447,11 @@ log p(x_0, …, x_{N-1}) = log M.init(x_0) + ∑_{k=0}^{N-2} log M.step(x_k)(x_{
 
 Take expectations under the output-block law. The initial-state term contributes only `O(1/N)`. Each one-step term contributes the stationary average `-∑ s, π s · entropyBits (marginalSnd (M.step s))`, which is identified with `entropyRate M hπ` by `entropyRate_eq_stepAverage_of_visibleMarkov`.
 
-For the variance: under positive visible transitions, the centered summands `-log M.step(x_k)(x_{k+1}, x_{k+1}) - E[...]` have bounded correlations. If `c := min_{s,s'} M.step s (s', s') > 0`, then the summands are bounded by `|log c|`, giving a deterministic variance bound per term. Correlations decay geometrically, the total variance is `O(N)`, the sample-mean variance is `O(1/N)`, and Chebyshev closes the AEP exactly as in Phase D.
+**Primary proof route: convergence in probability via `G_N → H` and a Markov-inequality tail bound.** The AEP statement is `P(|sample mean − H| ≥ ε) → 0`, which is exactly convergence in probability of the sample mean `(−log p(B_N)) / N` to `entropyRate`. Under positive transitions, the summands are uniformly bounded by `|log c|` where `c := min_{s,s'} M.step s (s', s') > 0`, so the sample mean stays in a compact interval and tightness is automatic. Combined with `G_tendsto_entropyRate` (which gives the mean of the sample mean converging to `H`) and Markov's inequality applied to `|Y_N − H|` where `Y_N := (−log p(B_N)) / N`, the typical-set mass goes to 1. This is ≈ 120–150 lines and avoids the variance-scaling bookkeeping. This matches Shannon's Section 7 argument (which is an in-probability statement, not an L² statement) and is what Theorems 3 and 4 actually need downstream.
 
-This proof is longer than Phase D's AEP (the Phase D variance-scaling `variance_sum_pi` applies directly to i.i.d. samples; here we need a mixing-time bound). Budget ≈ 250 lines. If the variance argument becomes unwieldy, the pragmatic fallback is to prove convergence in probability rather than convergence in `L^2`: the Cesàro lemma + `G_N → H` + tightness of typical-set mass is a 100-line argument, and the AEP only needs in-probability convergence, not L^2.
+**Fallback if the in-probability argument resists formalization: variance-Chebyshev.** Keep the positive-transitions hypothesis, bound the centered summands by `|log c|`, use geometric mixing to get `Var(sum) = O(N)`, and close via Chebyshev as in Phase D's i.i.d. AEP. This buys an explicit rate but costs a mixing-time lemma that is the engineering bottleneck of Phase E. Budget ≈ 250 lines if this route is taken.
+
+Pick the in-probability route first; fall back to variance-Chebyshev only if Markov + tightness runs into a concrete obstruction (e.g., the block-law mean identity is harder to state than expected). Record the resolution in Task 3c's commit message.
 
 #### 3d. Theorem 4 upgrade: typical-set cardinality and `minCover_finiteState`
 
@@ -555,8 +588,8 @@ Per-symbol mirrors. Concrete tests:
 2. `G stationaryTestChain 1`, `G stationaryTestChain 2`, `G stationaryTestChain 3`, `G stationaryTestChain 4` evaluated against hand-computed values; check that `G stationaryTestChain (N + 1) ≤ G stationaryTestChain N` via `G_monotone_decreasing`.
 3. `F stationaryTestChain 1`, `F stationaryTestChain 2`, `F stationaryTestChain 3`, `F stationaryTestChain 4` against hand-computed values; verify `F stationaryTestChain N ≤ G stationaryTestChain N` via `F_le_G`.
 4. Verify the algebraic identities `F_eq_NG_sub_prev` and `G_eq_avg_F` at `N = 3` numerically.
-5. `aep_finiteState stationaryTestChain hπ hvis hpos` on `ε = 0.1`, `δ = 0.01` produces an `N₀`; sanity-check (existential smoke test).
-6. `typicalSet_finiteState_card_le` numerically at `N = 4` on the same stationary visible-state fixture.
+5. `aep_finiteState stationaryTestChain hπ hvis hpos (hε := by norm_num) (hδ := by norm_num)` on `ε = 0.1`, `δ = 0.01` produces an `N₀`; sanity-check (existential smoke test).
+6. `typicalSet_finiteState_card_le stationaryTestChain hπ hvis hpos 4 0.1` evaluated numerically on the same stationary visible-state fixture.
 
 Additional i.i.d. round-trip tests via `ofIID`:
 
@@ -663,7 +696,7 @@ Update the `Book/Introduction.lean` reading-order list to include the four new c
 
   ```text
   - finite-state sources: `FiniteStateSource`, `outputDist`, `IsStationary`, `exists_stationary`
-  - entropy rate: `entropyRate`, `G`, `F`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`
+  - entropy rate: `entropyRate`, `G`, `F`, `G_converges`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`
   - finite-state AEP: `aep_finiteState`, `typicalSet_finiteState_card_le`, `tendsto_logb_minCover_finiteState`
   - transducer DPI: `compose`, `entropyRate_compose_le`, `entropyRate_compose_eq_of_nonSingular`
   ```
@@ -687,18 +720,9 @@ Update the `Book/Introduction.lean` reading-order list to include the four new c
 
 - `docs/plans/todo/2026-04-14-shannon-proofs-roadmap.md`: update the status line to mark Phase E shipped; resolve the Phase E open question about stationary-distribution construction in the "Cesàro averaging, not Brouwer" direction; note the positive-transitions scoping decision. Move this plan file from `docs/plans/todo/` to `docs/plans/done/` once the branch merges.
 
-- `cspell-words.txt`: additions, alphabetical:
-  - `Brouwer` (referenced in prose even though not used)
-  - `Cesàro` / `Cesaro`
-  - `EntropyRate` / `entropyrate`
-  - `ergodic` / `ergodicity`
-  - `FiniteState` / `finitestate`
-  - `mixing` (used in proof prose)
-  - `monotonically` (book prose)
-  - `nonSingular` / `nonsingular`
-  - `transducer` (and the variant casings)
+- `cspell-words.txt`: run `make lint-spelling` on the landed branch and add anything flagged. Existing entries already cover `Brouwer`, `Cesaro`, `Cesàro`, `entropyrate`, `ergodicity`, `finitestate`, and `nonsingular`. Likely genuinely new: `ergodic` (the bare stem, if `ergodicity` does not cover it), `transducer`, and any namespace-style mixed-case variants such as `nonSingular` that cspell's case handling does not already accept. Avoid front-loading speculative additions; cspell will tell the truth.
 
-- Phase D `AEP.lean` cleanup: remove the five adapter functions that are now re-imported from `ProbDistMeasure.lean`. This is a mechanical deletion + import edit; it rides Task 1's commit.
+- Phase D `AEP.lean` cleanup: remove the six private adapter functions (`probDistToPMF`, `probDistToPMF_apply_toReal`, `probDist_integral_eq_sum`, `probDist_variance_eq_sum`, `iidDist_toPMF_eq_pi`, `iidDist_toMeasure_eq_pi`) that are now re-imported from `ProbDistMeasure.lean`. The `private` helper `iidDist_sum_apply_sample` stays in `AEP.lean` (it is i.i.d.-specific and used only inside `aep_iid`'s mean identity). This is a mechanical deletion + import edit; it rides Task 1's commit.
 
 ## Critical files
 
@@ -768,7 +792,7 @@ Per-task tripwires (run locally before committing each task):
 - Task 3a (Theorem 5): `G_monotone_decreasing stationaryTestChain hπ N` closes for small `N` (numerically); `G_tendsto_entropyRate` elaborates and witnesses a `Metric.tendsto_atTop` style convergence.
 - Task 3b (Theorem 6): all five identities land; `F_eq_NG_sub_prev` numerically at `N = 2, 3` on `stationaryTestChain`; `F_le_G` closes for a non-independent chain with strict inequality.
 - Task 3c (Theorem 3 upgrade): `aep_finiteState stationaryTestChain hπ hvis hpos (hε := by norm_num) (hδ := by norm_num)` is typable and produces a concrete `N₀`.
-- Task 3d (Theorem 4 upgrade): `typicalSet_finiteState_card_le stationaryTestChain 4 0.1` numerically passes; `tendsto_logb_minCover_finiteState stationaryTestChain (hq₀ := by norm_num) (hq₁ := by norm_num)` elaborates.
+- Task 3d (Theorem 4 upgrade): `typicalSet_finiteState_card_le stationaryTestChain hπ hvis hpos 4 0.1` numerically passes; `tendsto_logb_minCover_finiteState stationaryTestChain hπ hvis hpos (hq₀ := by norm_num) (hq₁ := by norm_num)` elaborates.
 - Task 4 (Theorem 7): `G_compose_le (ofIID (uniformPNat 4)) testMergingTransducer N` closes for small `N`; `entropyRate_compose_le (ofIID (uniformPNat 4)) hiid testMergingTransducer` closes; the strict-inequality merging-transducer example passes.
 - Task 5: `lake test` green end-to-end; every new public definition or theorem has a matching `example` in the appropriate `ShannonTest/Entropy/*.lean` file.
 - Task 6: `lake build Book` compiles cold; `make book` produces `_site/html-multi/index.html` listing all 14 chapters in the TOC (Introduction, AxiomaticEntropy, Properties, Logarithm, MutualInformation, RelativeEntropy, FanoInequality, IIDAndAEP, FiniteStateSources, FiniteStateAEP, PerSymbolEntropy, DataProcessing, Conclusion, Bibliography).
@@ -793,4 +817,4 @@ Upstream-sync note: Phase E introduces four strictly new modules (`ProbDistMeasu
 - **Stationary-distribution existence proof route.** The plan defaults to a Cesàro-averaging argument via `IsCompact.tendsto_subseq` on the finite-dimensional simplex. If the Mathlib 4.29 topology glue for `S → ℝ` with `[Fintype S]` stalls during elaboration, fall back to the coordinate-diagonal Bolzano-Weierstrass extraction. The resolution lands in Task 2c's commit message and updates the roadmap's Phase E row.
 - **Finite-state AEP variance scaling.** The positive visible-transition hypothesis is the default scope. If the mixing-time variance bound becomes unmanageably intricate inside a single file, extract an auxiliary module `Shannon/Entropy/MixingBounds.lean` with the Doeblin-style contraction lemmas. Do *not* weaken the statement to a hidden-state-path formula; the Phase E deliverable is explicitly the visible-state output-process statement. If the proof engineering becomes genuinely prohibitive, Phase E's scope for Theorem 3 can narrow further to the `HasUniformlyMixingOneStep M := ∃ m, ∀ s s', m ≤ M.step s (s', s')` form, which is strictly stronger than `HasPositiveTransitions` and gives a single-step contraction bound. Record the resolution in Task 3c's commit message.
 - **Theorem 7 non-singularity definition.** Shannon's paper defines non-singularity loosely ("different input sequences produce different output sequences"). The plan's `IsNonSingular` predicate formalizes this as injectivity of the deterministic block map on the support of the input-block law. If this still forces awkward dependent-type gymnastics, fall back to a stronger but easier supportwise condition on the transducer state update plus output function. Record the chosen definition in Task 4's commit message.
-- **Merging-transducer entropy rate numerical check.** The Task 5d test example claims the entropy rate of the composed source is exactly `1 bit` (input is `2` bits, the deterministic merge is `a ↦ ⌊a/2⌋`). Confirm this during implementation; if the composed stationary distribution's entropy is not exactly `1`, pick a different merging transducer that gives a clean closed-form value. The test is for the strict inequality in Theorem 7, not for the specific numerical value, so the concrete example can change without affecting the theorem.
+- **Merging-transducer entropy rate numerical check.** The Task 5d test example claims the entropy rate of the composed source is exactly `1 bit` (input is `2` bits, the deterministic merge is `a ↦ ⌊a/2⌋`). Hand-check: the input is i.i.d. uniform on `Fin 4` and the merge is the 2-to-1 quotient `{0, 1} ↦ 0`, `{2, 3} ↦ 1`, which pushes a uniform on `Fin 4` to a uniform on `Fin 2`; the output is therefore i.i.d. uniform on `Fin 2`, with entropy rate `entropyBits (uniformPNat 2) = 1`. Confirm this during implementation; if the composed stationary distribution's entropy is not exactly `1`, pick a different merging transducer that gives a clean closed-form value. The test is for the strict inequality in Theorem 7, not for the specific numerical value, so the concrete example can change without affecting the theorem.
