@@ -91,4 +91,16 @@ def exploratoryTestChain : FiniteStateSource (Fin 2) (Fin 2) :=
 example : IsVisibleMarkov exploratoryTestChain :=
   isVisibleMarkov_ofVisibleMarkov _ _
 
+/-! ## Stationary existence smoke tests -/
+
+example {S A : Type} [Fintype S] [Fintype A]
+    (step : S → ProbDist (S × A)) (π₀ : ProbDist S) (N : ℕ+) :
+    ProbDist S := cesaroAverage step π₀ N
+
+example {S A : Type} [Fintype S] [Fintype A] (M : FiniteStateSource S A) :
+    ∃ π : ProbDist S, IsStationary π M.step := exists_stationary M
+
+example : ∃ π : ProbDist (Fin 2), IsStationary π exploratoryTestChain.step :=
+  exists_stationary exploratoryTestChain
+
 end
