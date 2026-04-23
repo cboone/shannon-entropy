@@ -429,9 +429,27 @@ lemmas were sufficient for Phase D. No wrapper namespace was needed.
 
 Detailed execution plan:
 `docs/plans/todo/2026-04-22-phase-e-finite-state-sources-and-entropy-rate.md`.
-The roadmap entry below is the high-level summary; the detailed plan is the
+The roadmap entry below is the high-level summary; the master plan is the
 authoritative source for Lean signatures, proof strategies, Mathlib lemma
 inventory, commit graph, open questions, and per-task tripwires.
+
+The master plan's four hard-proof tasks are split into discrete execution
+plans, run in order on the Phase E branch:
+
+1. `docs/plans/todo/2026-04-23-phase-e-01-stationary-existence-cesaro.md` —
+   stationary distribution existence via Cesàro averaging (master Task 2c).
+2. `docs/plans/todo/2026-04-23-phase-e-02-theorems-5-6-block-entropy-convergence.md`
+   — entropy rate, `G`, `F`, Theorems 5 and 6 (master Tasks 3, 3a, 3b).
+3. `docs/plans/todo/2026-04-23-phase-e-03-theorems-3-4-finite-state-aep.md`
+   — finite-state AEP and typical-set counting (master Tasks 3c, 3d).
+4. `docs/plans/todo/2026-04-23-phase-e-04-theorem-7-transducer-dpi.md` —
+   transducer data-processing inequality (master Task 4).
+
+Phase E Tasks 1 and 2 core (ProbDistMeasure hoist; FiniteStateSource
+structure + constructors) shipped on the branch on 2026-04-22 as commits
+`d8bf48c` and `de0a5ce`. Tasks 5 (tests), 6 (book chapters), and 7
+(facade/documentation sync) stay in the master plan because they are either
+already partly shipped or mechanical prose / edits.
 
 Goal: introduce Shannon's finite-state source infrastructure and extend the
 formalization beyond the i.i.d. case. Phase E splits the target into two
@@ -478,8 +496,9 @@ Design decisions locked in (full rationale in the detailed plan):
 - `F_N` defined as `condEntropyBits` on the last-coordinate factorization of
   `outputDist M N` (Shannon-faithful); the algebraic identity
   `F_N = N · G_N − (N − 1) · G_{N−1}` is a theorem, not the definition.
-- `entropyRate` defined via `Classical.choose (G_converges M hπ)`, so its
-  definition does not forward-reference the named convergence theorem.
+- `entropyRate` defined as `⨅ N : ℕ+, G M N` (Plan 02 design change from the
+  master plan's `Classical.choose` formulation, to avoid the `choose`/`choose_spec`
+  dance while keeping `G_tendsto_entropyRate` as a separate theorem).
 - AEP proof route is convergence-in-probability via `G_N → H` and bounded-
   convergence / Cesàro-in-probability; variance-Chebyshev is a recorded
   fallback.

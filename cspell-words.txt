@@ -36,6 +36,7 @@ definitionally
 degenericize
 Degenericize
 degenericized
+diagonalization
 digram
 docstrings
 Equipartition
@@ -62,6 +63,7 @@ hardwrapping
 Heyting
 hsupp
 iid
+infimum
 injective
 injectivity
 kernelpushforward
