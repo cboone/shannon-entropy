@@ -436,8 +436,9 @@ inventory, commit graph, open questions, and per-task tripwires.
 The master plan's four hard-proof tasks are split into discrete execution
 plans, run in order on the Phase E branch:
 
-1. `docs/plans/todo/2026-04-23-phase-e-01-stationary-existence-cesaro.md` —
+1. `docs/plans/done/2026-04-23-phase-e-01-stationary-existence-cesaro.md` —
    stationary distribution existence via Cesàro averaging (master Task 2c).
+   **Shipped 2026-04-23 in commit `ba025b5`.**
 2. `docs/plans/todo/2026-04-23-phase-e-02-theorems-5-6-block-entropy-convergence.md`
    — entropy rate, `G`, `F`, Theorems 5 and 6 (master Tasks 3, 3a, 3b).
 3. `docs/plans/todo/2026-04-23-phase-e-03-theorems-3-4-finite-state-aep.md`
@@ -445,11 +446,12 @@ plans, run in order on the Phase E branch:
 4. `docs/plans/todo/2026-04-23-phase-e-04-theorem-7-transducer-dpi.md` —
    transducer data-processing inequality (master Task 4).
 
-Phase E Tasks 1 and 2 core (ProbDistMeasure hoist; FiniteStateSource
-structure + constructors) shipped on the branch on 2026-04-22 as commits
-`d8bf48c` and `de0a5ce`. Tasks 5 (tests), 6 (book chapters), and 7
-(facade/documentation sync) stay in the master plan because they are either
-already partly shipped or mechanical prose / edits.
+Phase E Tasks 1, 2, and 2c (ProbDistMeasure hoist; FiniteStateSource
+structure + constructors; stationary-distribution existence) shipped on the
+branch on 2026-04-22 and 2026-04-23 as commits `d8bf48c`, `de0a5ce`, and
+`ba025b5`. Tasks 5 (tests), 6 (book chapters), and 7 (facade/documentation
+sync) stay in the master plan because they are either already partly shipped
+or mechanical prose / edits.
 
 Goal: introduce Shannon's finite-state source infrastructure and extend the
 formalization beyond the i.i.d. case. Phase E splits the target into two
