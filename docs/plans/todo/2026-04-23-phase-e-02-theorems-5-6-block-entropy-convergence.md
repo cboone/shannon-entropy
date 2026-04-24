@@ -1,7 +1,7 @@
 # 2026-04-23 Phase E · Plan 02: Theorems 5 and 6 (block-entropy convergence)
 
 Date: 2026-04-23
-Status: Partially shipped (commits `ab560af`, `d9f527c`, `e06b063`). Commits A and B are complete. Commit C ships the four identities plus `F_tendsto_entropyRate`; the visible-Markov bridge `entropyRate_eq_stepAverage_of_visibleMarkov` is deferred (the plan's derivation of the bridge from `F_1 = ∑ π · entropyBits` was incorrect; the correct path runs through `F_2` and the Markov constancy `F_N = F_2 for N ≥ 2`, which needs either a closed-form expansion of `outputDist` under the Markov kernel or a 3-variable conditioning-reduces-entropy lemma beyond what the plan budgeted). Implements Phase E Tasks 3, 3a, 3b from `docs/plans/todo/2026-04-22-phase-e-finite-state-sources-and-entropy-rate.md`. Execution order: 02 of 04. Run after Plan 01 (`2026-04-23-phase-e-01-stationary-existence-cesaro.md`).
+Status: Partially shipped (commits `ab560af`, `d9f527c`, `e06b063`). Commits A and B are complete; Commit C ships the four identities plus `F_tendsto_entropyRate`. The visible-Markov bridge `entropyRate_eq_stepAverage_of_visibleMarkov` is deferred to the follow-up plan `docs/plans/todo/2026-04-24-phase-e-02c-visible-markov-bridge.md`. The proof sketch below under Step 3 has been corrected (the original "`F_1 = ∑ s π(s) · entropyBits (marginalSnd (M.step s))`" claim was wrong: `F_1 = H(X_1)` is the Shannon entropy of the mixture `X_1`, not the convex combination of component entropies). Implements Phase E Tasks 3, 3a, 3b from `docs/plans/todo/2026-04-22-phase-e-finite-state-sources-and-entropy-rate.md`. Execution order: 02 of 04. Run after Plan 01 (`2026-04-23-phase-e-01-stationary-existence-cesaro.md`).
 
 ## Context
 
@@ -31,14 +31,14 @@ Deliver three commits on top of Plan 01's commit:
 - `theorem G_monotone_decreasing` — `G_{N+1} ≤ G_N` under stationarity, via block chain rule
 - `theorem G_tendsto_entropyRate` — monotone decreasing bounded below tends to infimum
 
-### Commit C (master commit 6): Theorem 6 (five theorems + visible-state bridge)
+### Commit C (master commit 6): Theorem 6 (five theorems; visible-state bridge spun out)
 
 - `theorem F_eq_NG_sub_prev` — `F_N = N·G_N − (N−1)·G_{N−1}`
 - `theorem G_eq_avg_F` — `G_N = (1/N) · ∑_{k=1}^{N} F_k`
 - `theorem F_le_G` — `F_N ≤ G_N` under stationarity
-- `theorem F_monotone_decreasing` — `F_{N+1} ≤ F_N` under stationarity
+- `theorem F_monotone_decreasing` — `F_{N+1} ≤ F_N` under stationarity (proved in Commit B as a Theorem 5 prerequisite)
 - `theorem F_tendsto_entropyRate` — `Tendsto F atTop (𝓝 (entropyRate M hπ))`
-- `theorem entropyRate_eq_stepAverage_of_visibleMarkov` — for a stationary visible-state Markov source, `entropyRate M hπ = ∑ s, M.init s · entropyBits (marginalSnd (M.step s))` (rides this commit because the proof uses `F_tendsto_entropyRate` together with `F_1 = H(X_1) = ∑ s π(s) · entropyBits (marginalSnd (M.step s))` under stationarity and visibility)
+- `theorem entropyRate_eq_stepAverage_of_visibleMarkov` — **moved to Plan 02c** (`docs/plans/todo/2026-04-24-phase-e-02c-visible-markov-bridge.md`). The original sketch here depended on an incorrect `F_1` identity; see the Status note above and Step 3's corrected discussion.
 
 Tests roll into `ShannonTest/Entropy/EntropyRate.lean`: per-symbol mirrors, plus numerical values `G stationaryTestChain N` and `F stationaryTestChain N` for `N = 1, 2, 3, 4` against hand-computed targets, plus `F_eq_NG_sub_prev` at `N = 2, 3` checked numerically.
 
@@ -65,7 +65,7 @@ Commit B's proof order: prove a lightweight `F_le_G_aux` locally (just the condi
 - `F_le_G` — full version with stationarity. Conditioning on more past symbols cannot increase entropy (Phase C `condEntropy_le_entropyNat` lifted to bits), combined with stationarity to align the conditioning window.
 - `F_monotone_decreasing` — under stationarity, the conditional entropy `H(X_{N+1} | X_1, …, X_N)` is bounded above by `H(X_N | X_1, …, X_{N-1})` because extending the conditioning window by one step under a stationary process preserves the distribution of `(X_1, …, X_N)` and adds information to the conditioning σ-algebra, which cannot increase conditional entropy.
 - `F_tendsto_entropyRate` — from `G_eq_avg_F` and `G_tendsto_entropyRate`, the Cesàro average of `F_k` tends to `entropyRate`. Since `F_k` is monotone decreasing and bounded below by `0`, Cesàro-squeeze on a monotone bounded sequence gives `F_N → entropyRate` directly: `F_N ≤ (1/N) ∑_{k=1}^{N} F_k = G_N → entropyRate` from above, and `F_N ≥ F_{N+k}` for all `k ≥ 0` with `(1/M) ∑_{j=1}^{M} F_{N+j} → entropyRate`, so `F_N ≥ entropyRate`. Combine for the squeeze.
-- `entropyRate_eq_stepAverage_of_visibleMarkov` — compute `F_1` directly: under visibility, `outputDist M 1 = marginalSnd ...`; under stationarity and visibility, `F_1 = ∑ s, M.init s · entropyBits (marginalSnd (M.step s))`. Apply `F_tendsto_entropyRate` at the limit (limit of a constant sequence when the visible chain is already stationary) — actually use the sharper fact that under visibility, every `F_N` equals the one-step conditional entropy (since the Markov property makes deeper conditioning redundant), so `F_N = ∑ s, π(s) · entropyBits (marginalSnd (M.step s))` for all `N ≥ 1`. Conclude `entropyRate = F_1` (via `F_tendsto_entropyRate`).
+- `entropyRate_eq_stepAverage_of_visibleMarkov` — **superseded by the follow-up Plan 02c (`docs/plans/todo/2026-04-24-phase-e-02c-visible-markov-bridge.md`)**. The original sketch here is retained as reference but its `F_1 = ∑ s, π(s) · entropyBits (marginalSnd (M.step s))` step is not valid: `F_1 = H(X_1)` is the entropy of the mixture distribution of `X_1`, which in general strictly exceeds the convex combination `∑ s, π(s) · entropyBits (marginalSnd (M.step s))` (the gap is the mutual information between the initial state and the first symbol; it vanishes only in degenerate cases). The correct route goes through `F_2`, not `F_1`: under stationarity + visibility, compute `F_2 = condEntropyBits (outputDistSnoc M 1) = ∑ s, M.init s · entropyBits (marginalSnd (M.step s))` directly from the (state-equals-symbol) decomposition of the joint. The `F_N` for `N ≥ 2` are then constant equal to `F_2` because, under the Markov property, conditioning on symbols past the immediately preceding one is redundant. `F_tendsto_entropyRate` then yields `entropyRate = F_2 = ∑ s, M.init s · entropyBits (marginalSnd (M.step s))`. See Plan 02c for the helper-lemma decomposition and commit plan.
 
 Budget: Commit A ≈ 80 lines; Commit B ≈ 120 lines; Commit C ≈ 220 lines. Total ≈ 420 lines.
 
@@ -99,13 +99,13 @@ Three commits:
 - Each commit `lake test` green.
 - Commit A: `G stationaryTestChain 1` and `F stationaryTestChain 1` elaborate; `entropyRate stationaryTestChain hπ` type-checks.
 - Commit B: `G_monotone_decreasing stationaryTestChain hπ N` closes for `N = 1, 2, 3`; `G_tendsto_entropyRate` elaborates.
-- Commit C: all five identities land; `F_eq_NG_sub_prev stationaryTestChain 2` and `N = 3` close numerically; `entropyRate_eq_stepAverage_of_visibleMarkov stationaryTestChain` closes by `norm_num` given `π = (2/3, 1/3)`.
+- Commit C: all identities except the deferred visible-Markov bridge land; `F_eq_NG_sub_prev stationaryTestChain 2` and `N = 3` close numerically. The `entropyRate_eq_stepAverage_of_visibleMarkov stationaryTestChain` witness is a Plan 02c deliverable.
 
 ## Open questions
 
 - Whether Mathlib 4.29 has a clean Cesàro-mean inversion lemma for monotone sequences, or we write the ε-chase manually in `F_tendsto_entropyRate`. The ε-chase is estimated at ≈ 40 lines; record which route the commit takes.
 - Whether `iInf` over `ℕ+` elaborates cleanly or needs conversion to `iInf : ℕ → ℝ` restricted to positives via `Fin.castSucc`-style indexing. Decide during execution; if painful, switch to `Classical.choose` of the master-plan `G_converges` and add a characterization lemma `Classical.choose_eq_iInf` bridging the two.
 
-## Hand-off to Plan 03
+## Hand-off to Plans 02c and 03
 
-Plan 03's finite-state AEP uses `entropyRate M hπ`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`, and `entropyRate_eq_stepAverage_of_visibleMarkov`. All are delivered by this plan's Commits B and C. Plan 03 also expects a private helper `G_nonneg` to be available (introduced in Commit A).
+Plan 03's finite-state AEP uses `entropyRate M hπ`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`, and `entropyRate_eq_stepAverage_of_visibleMarkov`. The first three are delivered by this plan's Commits B and C (shipped). The fourth has been spun out to Plan 02c (`docs/plans/todo/2026-04-24-phase-e-02c-visible-markov-bridge.md`), which must land before Plan 03 or Plan 03's Commit A must absorb the bridge. Plan 03 also expects a private helper `G_nonneg` to be available (introduced in Commit A of this plan).

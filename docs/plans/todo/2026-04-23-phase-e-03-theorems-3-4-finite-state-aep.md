@@ -1,7 +1,7 @@
 # 2026-04-23 Phase E · Plan 03: Theorems 3 and 4 (finite-state AEP upgrade)
 
 Date: 2026-04-23
-Status: Planned. Implements Phase E Tasks 3c and 3d from `docs/plans/todo/2026-04-22-phase-e-finite-state-sources-and-entropy-rate.md`. Execution order: 03 of 04. Run after Plan 02 (`2026-04-23-phase-e-02-theorems-5-6-block-entropy-convergence.md`).
+Status: Planned. Implements Phase E Tasks 3c and 3d from `docs/plans/todo/2026-04-22-phase-e-finite-state-sources-and-entropy-rate.md`. Execution order: 03 of 04 (after Plan 02c `docs/plans/todo/2026-04-24-phase-e-02c-visible-markov-bridge.md`, which carries the visible-Markov entropy-rate bridge originally scoped to Plan 02).
 
 ## Context
 
@@ -10,7 +10,8 @@ Master plan Tasks 3c (finite-state AEP) and 3d (typical-set cardinality + `minCo
 Dependencies:
 
 - Plan 01 (stationary existence) — non-load-bearing for this plan; just provides a witness of the stationarity hypothesis.
-- Plan 02 (Theorems 5 and 6) — load-bearing. This plan uses `entropyRate`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`, `entropyRate_eq_stepAverage_of_visibleMarkov`, and the private `G_nonneg` helper.
+- Plan 02 (Theorems 5 and 6) — load-bearing. This plan uses `entropyRate`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`, and the private `G_nonneg` helper.
+- Plan 02c (visible-Markov entropy-rate bridge) — load-bearing. Supplies `entropyRate_eq_stepAverage_of_visibleMarkov`, originally scoped to Plan 02's Commit C but spun out because the plan's `F_1`-based derivation was incorrect. See `docs/plans/todo/2026-04-24-phase-e-02c-visible-markov-bridge.md`. If Plan 02c has not landed when this plan starts, either wait for it or absorb its single commit into this plan's Commit A.
 
 ## Scope decisions (inherited from the master plan)
 
@@ -75,7 +76,8 @@ Budget: ≈ 150 lines. Structurally identical to Phase D once the visible-state 
 - `ProbDistMeasure` bridges (`probDist_integral_eq_sum`, `probDist_variance_eq_sum`, `probDist_variance_eq_sum_kernel`)
 - `Real.logb_mul`, `Real.logb_rpow`, `Real.rpow_add` — log-arithmetic for cardinality bounds
 - `Nat.find`, `Nat.find_spec`, `Nat.find_min'` — `minCoverFS` construction
-- Plan 02's `G`, `F`, `entropyRate`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`, `entropyRate_eq_stepAverage_of_visibleMarkov`, `G_nonneg`
+- Plan 02's `G`, `F`, `entropyRate`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`, `G_nonneg`
+- Plan 02c's `entropyRate_eq_stepAverage_of_visibleMarkov` (with its helpers `F_two_eq_stepAverage_of_visibleMarkov` and `F_eq_F_two_of_visibleMarkov`)
 
 ## Critical files
 

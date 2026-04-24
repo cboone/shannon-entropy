@@ -387,14 +387,15 @@ Module docstring follows the Phase D template, emphasizing that `FiniteStateSour
 
 </details>
 
-### 3. `entropyRate`, `G`, `F`, and Theorems 3–6 (`Shannon/Entropy/EntropyRate.lean`) — **scoped to Plans 02 and 03**
+### 3. `entropyRate`, `G`, `F`, and Theorems 3–6 (`Shannon/Entropy/EntropyRate.lean`) — **scoped to Plans 02, 02c, and 03**
 
-This section's content is split across two discrete plans:
+This section's content is split across three discrete plans:
 
-- **Plan 02** (`docs/plans/todo/2026-04-23-phase-e-02-theorems-5-6-block-entropy-convergence.md`) covers the definitional scaffolding (`G`, `F`, `outputDistSnoc`, `entropyRate` via `iInf`) together with Theorems 5 (`G_monotone_decreasing`, `G_tendsto_entropyRate`) and 6 (the five `F`-identities plus the visible-state closed form). Three commits.
+- **Plan 02** (`docs/plans/todo/2026-04-23-phase-e-02-theorems-5-6-block-entropy-convergence.md`) covers the definitional scaffolding (`G`, `F`, `outputDistSnoc`, `entropyRate` via `iInf`) together with Theorems 5 (`G_monotone_decreasing`, `G_tendsto_entropyRate`) and 6's generic `F`-identities (`F_eq_NG_sub_prev`, `G_eq_avg_F`, `F_monotone_decreasing`, `F_le_G`, `F_tendsto_entropyRate`). Three commits.
+- **Plan 02c** (`docs/plans/todo/2026-04-24-phase-e-02c-visible-markov-bridge.md`) delivers the visible-state closed-form bridge `entropyRate_eq_stepAverage_of_visibleMarkov`, originally scoped to Plan 02 Commit C but spun out when the planned `F_1`-based derivation proved incorrect. One commit (with a two-commit fallback at the Markov-constancy boundary).
 - **Plan 03** (`docs/plans/todo/2026-04-23-phase-e-03-theorems-3-4-finite-state-aep.md`) covers the finite-state AEP (Theorem 3 upgrade) and typical-set cardinality / `minCoverFS` (Theorem 4 upgrade) for stationary visible-state Markov sources under positive transitions. Two commits.
 
-The remainder of this section is preserved below as reference material (the original expanded sketches, proof strategies, and Mathlib lemma lists that Plans 02 and 03 elaborate on).
+The remainder of this section is preserved below as reference material (the original expanded sketches, proof strategies, and Mathlib lemma lists that Plans 02, 02c, and 03 elaborate on).
 
 <details>
 <summary>Original Task 3 reference material (pre-split; Plans 02 and 03 supersede)</summary>
@@ -1030,7 +1031,8 @@ Phase E is the largest phase by line count. Twelve commits total, each self-cont
 | 3 | `feat(entropy): stationary distribution existence via Cesàro averaging` | Plan 01 | **Shipped `ba025b5` (2026-04-23)** |
 | 4 | `feat(entropy): entropy rate, G_N, F_N definitions` | Plan 02 (Commit A) | **Shipped `ab560af` (2026-04-23)** |
 | 5 | `feat(entropy): Theorem 5 G_N monotone decrease and limit` | Plan 02 (Commit B) | **Shipped `d9f527c` (2026-04-23)** |
-| 6 | `feat(entropy): Theorem 6 F_N identities and limit` | Plan 02 (Commit C) | **Partially shipped `e06b063` (2026-04-23)** — visible-Markov bridge `entropyRate_eq_stepAverage_of_visibleMarkov` deferred. |
+| 6 | `feat(entropy): Theorem 6 F_N identities and limit` | Plan 02 (Commit C) | **Partially shipped `e06b063` (2026-04-23)** — visible-Markov bridge `entropyRate_eq_stepAverage_of_visibleMarkov` moved to Plan 02c. |
+| 6a | `feat(entropy): Theorem 6 visible-Markov entropy-rate bridge` | Plan 02c | Pending |
 | 7 | `feat(entropy): visible-state AEP under positive transitions` | Plan 03 (Commit A) | Pending |
 | 8 | `feat(entropy): finite-state typical-set cardinality bounds and minCoverFS rate` | Plan 03 (Commit B) | Pending |
 | 9 | `feat(entropy): deterministic finite-state transducers and composition` | Plan 04 (Commit A) | Pending |

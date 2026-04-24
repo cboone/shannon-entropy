@@ -53,9 +53,11 @@ hcard
 hcast
 hchain
 hident
+hlim
 hpos
 hrelab
 hsum
+hunique
 hvis
 hardwrap
 hardwrapped
