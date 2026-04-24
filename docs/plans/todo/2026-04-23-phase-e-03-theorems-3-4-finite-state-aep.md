@@ -1,7 +1,7 @@
 # 2026-04-23 Phase E · Plan 03: Theorems 3 and 4 (finite-state AEP upgrade)
 
 Date: 2026-04-23
-Status: Planned. Implements Phase E Tasks 3c and 3d from `docs/plans/todo/2026-04-22-phase-e-finite-state-sources-and-entropy-rate.md`. Execution order: 03 of 04 (after Plan 02c `docs/plans/todo/2026-04-24-phase-e-02c-visible-markov-bridge.md`, which carries the visible-Markov entropy-rate bridge originally scoped to Plan 02).
+Status: Planned. Implements Phase E Tasks 3c and 3d from `docs/plans/todo/2026-04-22-phase-e-finite-state-sources-and-entropy-rate.md`. Execution order: 03 of 04 (after completed Plan 02c `docs/plans/done/2026-04-24-phase-e-02c-visible-markov-bridge.md`, which carries the visible-Markov entropy-rate bridge originally scoped to Plan 02).
 
 ## Context
 
@@ -11,7 +11,7 @@ Dependencies:
 
 - Plan 01 (stationary existence) — non-load-bearing for this plan; just provides a witness of the stationarity hypothesis.
 - Plan 02 (Theorems 5 and 6) — load-bearing. This plan uses `entropyRate`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`, and the private `G_nonneg` helper.
-- Plan 02c (visible-Markov entropy-rate bridge) — load-bearing. Supplies `entropyRate_eq_stepAverage_of_visibleMarkov`, originally scoped to Plan 02's Commit C but spun out because the plan's `F_1`-based derivation was incorrect. See `docs/plans/todo/2026-04-24-phase-e-02c-visible-markov-bridge.md`. If Plan 02c has not landed when this plan starts, either wait for it or absorb its single commit into this plan's Commit A.
+- Plan 02c (visible-Markov entropy-rate bridge) — load-bearing and complete. Supplies `entropyRate_eq_stepAverage_of_visibleMarkov`, originally scoped to Plan 02's Commit C but spun out because the plan's `F_1`-based derivation was incorrect. See `docs/plans/done/2026-04-24-phase-e-02c-visible-markov-bridge.md`.
 
 ## Scope decisions (inherited from the master plan)
 

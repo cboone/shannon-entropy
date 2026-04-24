@@ -444,10 +444,10 @@ plans, run in order on the Phase E branch:
    (master Tasks 3, 3a, 3b). **Partially shipped 2026-04-23 in commits
    `ab560af` (Commit A), `d9f527c` (Commit B), `e06b063` (Commit C,
    visible-Markov bridge moved to Plan 02c below).**
-3. `docs/plans/todo/2026-04-24-phase-e-02c-visible-markov-bridge.md` —
-   visible-Markov entropy-rate bridge `entropyRate_eq_stepAverage_of_visibleMarkov`,
-   spun out of Plan 02 Commit C after the original `F_1`-based sketch
-   proved incorrect.
+3. `docs/plans/done/2026-04-24-phase-e-02c-visible-markov-bridge.md` —
+    visible-Markov entropy-rate bridge `entropyRate_eq_stepAverage_of_visibleMarkov`,
+    spun out of Plan 02 Commit C after the original `F_1`-based sketch
+    proved incorrect. **Implemented 2026-04-24 in this worktree.**
 4. `docs/plans/todo/2026-04-23-phase-e-03-theorems-3-4-finite-state-aep.md`
    — finite-state AEP and typical-set counting (master Tasks 3c, 3d).
 5. `docs/plans/todo/2026-04-23-phase-e-04-theorem-7-transducer-dpi.md` —

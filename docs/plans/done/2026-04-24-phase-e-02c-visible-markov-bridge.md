@@ -1,7 +1,7 @@
 # 2026-04-24 Phase E · Plan 02c: Visible-Markov entropy-rate bridge
 
 Date: 2026-04-24
-Status: Planned. Spun out of Plan 02 (`docs/plans/todo/2026-04-23-phase-e-02-theorems-5-6-block-entropy-convergence.md`), whose Commit C partially shipped in `e06b063` on 2026-04-23 without the visible-Markov bridge. Execution order: between Plan 02 (shipped) and Plan 03 (`docs/plans/todo/2026-04-23-phase-e-03-theorems-3-4-finite-state-aep.md`).
+Status: Done. Implemented in this worktree with targeted verification via `lake build Shannon.Entropy.EntropyRate`, `lake build ShannonTest.Entropy.EntropyRate`, and `lake test`; full verification via `make check`. Spun out of Plan 02 (`docs/plans/todo/2026-04-23-phase-e-02-theorems-5-6-block-entropy-convergence.md`), whose Commit C partially shipped in `e06b063` on 2026-04-23 without the visible-Markov bridge. Execution order: between Plan 02 (shipped) and Plan 03 (`docs/plans/todo/2026-04-23-phase-e-03-theorems-3-4-finite-state-aep.md`).
 
 ## Context
 
