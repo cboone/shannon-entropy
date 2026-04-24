@@ -79,6 +79,19 @@ Budget: ≈ 150 lines. Structurally identical to Phase D once the visible-state 
 - Plan 02's `G`, `F`, `entropyRate`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`, `G_nonneg`
 - Plan 02c's `entropyRate_eq_stepAverage_of_visibleMarkov` (with its helpers `F_two_eq_stepAverage_of_visibleMarkov` and `F_eq_F_two_of_visibleMarkov`)
 
+### Plan 02c private helpers to hoist in Commit A
+
+Plan 02c introduced several visible-Markov block-probability helpers as `private` in `Shannon/Entropy/EntropyRate.lean`. Step 1's pointwise log identity (`outputDist_logb_eq_sum_visibleMarkov`) reproves exactly the expansion these helpers already deliver, so Commit A should start by dropping the `private` marker on (or hoisting) the following so Plan 03 can reuse them:
+
+- `outputBlockProb_succ_of_visibleMarkov` — one-step diagonal collapse (core of the pointwise log identity)
+- `outputBlockProb_snoc_of_visibleMarkov` — append form (induction on prefix length)
+- `marginalSnd_step_eq_diag_of_visibleMarkov`, `marginalFst_step_eq_diag_of_visibleMarkov` — single-symbol marginals collapse to diagonal mass
+- `outputDist_one_of_visibleMarkov_stationary` — `outputDist M 1 (fun _ => a) = M.init a`
+- `marginalSnd_outputDistSnoc_of_visibleMarkov_stationary` — the last-symbol marginal equals `M.init` at every block length
+- `sum_outputDist_last_of_visibleMarkov_stationary` — the sum-over-last-symbol identity
+
+Default resolution: remove the `private` marker in place and keep the lemmas in `EntropyRate.lean` (they cluster with `F_eq_F_two_of_visibleMarkov`). Alternative: spin out a `Shannon/Entropy/VisibleMarkov.lean` auxiliary module if Plan 03's Commit A pushes `EntropyRate.lean` past the 900-line split threshold. Plan 02c's `condEntropyBits_eq_sum_entropyBits_of_factorized` and `sigmaConstProdEquiv` are also generic but less obviously needed here (Plan 03 operates on pointwise log identities, not joint-entropy factorization); leave them private unless Theorem 4's cardinality argument ends up needing them.
+
 ## Critical files
 
 - `Shannon/Entropy/EntropyRate.lean` — extends with `HasPositiveTransitions`, `typicalSetFS`, `aep_finiteState`, cardinality theorems, `minCoverFS`, `tendsto_logb_minCover_finiteState`. If Plan 02 + Plan 03 content pushes the file past ≈ 600 lines, split `EntropyRate.lean` (Plan 02) vs. `EntropyRateAEP.lean` (Plan 03).
