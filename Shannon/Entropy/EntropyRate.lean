@@ -242,6 +242,364 @@ theorem entropyRate_nonneg (M : FiniteStateSource S A) (hπ : IsStationarySource
   unfold entropyRate
   exact le_ciInf fun N => G_nonneg M N
 
+/-! ## Stationarity-shift marginalization and `F_N` monotonicity -/
+
+section Stationarity
+
+open Filter
+open scoped Topology
+
+/-- Expanding one step of the recursion: for any `u : Fin N → A`, summing
+`outputDist M (N + 1)` over the first symbol gives a state-weighted sum, with
+the weight being the one-step pushforward of `M.init` under the next-state
+chain. This is a pure algebraic identity (no stationarity). -/
+private lemma sum_first_outputDist_eq_oneStep (M : FiniteStateSource S A)
+    (N : ℕ) (u : Fin N → A) :
+    (∑ a, outputDist M (N + 1) (Fin.cons a u : Fin (N + 1) → A))
+      = ∑ s', (∑ s, M.init s * marginalFst (M.step s) s')
+          * outputBlockProb M s' N u := by
+  -- Unfold outputDist and the one-step recursion of outputBlockProb.
+  have hblock : ∀ (s : S) (a : A),
+      outputBlockProb M s (N + 1) (Fin.cons a u : Fin (N + 1) → A)
+        = ∑ s', (M.step s) (s', a) * outputBlockProb M s' N u := by
+    intro s a
+    have hhead : (Fin.cons a u : Fin (N + 1) → A) 0 = a := Fin.cons_zero _ _
+    have htail : (fun i : Fin N => (Fin.cons a u : Fin (N + 1) → A) i.succ) = u :=
+      funext fun i => Fin.cons_succ _ _ _
+    rw [outputBlockProb_succ, hhead, htail]
+  -- Step 1: rewrite the sum into a triple sum with the factor structure.
+  have h1 : (∑ a, outputDist M (N + 1) (Fin.cons a u : Fin (N + 1) → A))
+      = ∑ a, ∑ s, ∑ s',
+          M.init s * (M.step s) (s', a) * outputBlockProb M s' N u := by
+    refine Finset.sum_congr rfl fun a _ => ?_
+    change (∑ s, M.init s * outputBlockProb M s (N + 1)
+              (Fin.cons a u : Fin (N + 1) → A)) = _
+    refine Finset.sum_congr rfl fun s _ => ?_
+    rw [hblock s a, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun s' _ => ?_
+    ring
+  rw [h1]
+  -- Step 2: reorder the sums so `s'` is the outermost index. We do this in
+  -- three swaps of nested `Finset.sum_comm`.
+  -- (a) ∑_a ∑_s → ∑_s ∑_a at the outer level.
+  rw [show (∑ a : A, ∑ s : S, ∑ s' : S,
+              M.init s * (M.step s) (s', a) * outputBlockProb M s' N u)
+          = ∑ s : S, ∑ a : A, ∑ s' : S,
+              M.init s * (M.step s) (s', a) * outputBlockProb M s' N u from
+        Finset.sum_comm]
+  -- (b) ∑_a ∑_{s'} → ∑_{s'} ∑_a inside the outer ∑_s.
+  have hinner : ∀ s : S,
+      (∑ a : A, ∑ s' : S,
+          M.init s * (M.step s) (s', a) * outputBlockProb M s' N u)
+        = ∑ s' : S, ∑ a : A,
+            M.init s * (M.step s) (s', a) * outputBlockProb M s' N u :=
+    fun _ => Finset.sum_comm
+  rw [show (∑ s : S, ∑ a : A, ∑ s' : S,
+              M.init s * (M.step s) (s', a) * outputBlockProb M s' N u)
+          = ∑ s : S, ∑ s' : S, ∑ a : A,
+              M.init s * (M.step s) (s', a) * outputBlockProb M s' N u by
+        refine Finset.sum_congr rfl fun s _ => ?_
+        exact hinner s]
+  -- (c) ∑_s ∑_{s'} → ∑_{s'} ∑_s at the outer level.
+  rw [Finset.sum_comm]
+  -- Step 3: factor out `outputBlockProb M s' N u` and the `marginalFst`.
+  refine Finset.sum_congr rfl fun s' _ => ?_
+  calc (∑ s, ∑ a, M.init s * (M.step s) (s', a) * outputBlockProb M s' N u)
+      = ∑ s, (∑ a, M.init s * (M.step s) (s', a)) * outputBlockProb M s' N u := by
+        refine Finset.sum_congr rfl fun s _ => ?_
+        rw [← Finset.sum_mul]
+    _ = ∑ s, M.init s * (∑ a, (M.step s) (s', a)) * outputBlockProb M s' N u := by
+        refine Finset.sum_congr rfl fun s _ => ?_
+        rw [← Finset.mul_sum]
+    _ = (∑ s, M.init s * marginalFst (M.step s) s')
+          * outputBlockProb M s' N u := by
+        rw [Finset.sum_mul]
+        refine Finset.sum_congr rfl fun s _ => ?_
+        rfl
+
+/-- Under stationarity, summing `outputDist M (N + 1)` over the first emitted
+symbol returns `outputDist M N`. The state-marginal chain is fixed by `M.init`,
+so the shifted block has the same law as the original. -/
+theorem sum_first_outputDist_of_stationary {M : FiniteStateSource S A}
+    (hπ : IsStationarySource M) (N : ℕ) (u : Fin N → A) :
+    ∑ a, outputDist M (N + 1) (Fin.cons a u : Fin (N + 1) → A) = outputDist M N u := by
+  rw [sum_first_outputDist_eq_oneStep M N u]
+  change (∑ s', (∑ s, M.init s * marginalFst (M.step s) s')
+            * outputBlockProb M s' N u)
+      = ∑ s', M.init s' * outputBlockProb M s' N u
+  refine Finset.sum_congr rfl fun s' _ => ?_
+  rw [← hπ s']
+
+/-- Dirac kernel `x ↦ pointDist (Fin.tail x)` that forgets the first coordinate
+of an `(N + 1)`-tuple. -/
+private noncomputable def tailKernel {A : Type} [Fintype A] (N : ℕ) :
+    (Fin (N + 1) → A) → ProbDist (Fin N → A) := fun x => by
+  classical
+  refine ⟨fun y => if y = Fin.tail x then 1 else 0, ?_, ?_⟩
+  · intro y
+    change (0 : ℝ) ≤ (if y = Fin.tail x then 1 else 0)
+    by_cases h : y = Fin.tail x
+    · rw [if_pos h]; norm_num
+    · rw [if_neg h]
+  · change (∑ y, (if y = Fin.tail x then (1 : ℝ) else 0)) = 1
+    rw [Finset.sum_ite_eq']
+    simp
+
+/-- Rewriting the `kernelPushforward` with `tailKernel` in terms of
+marginalization over the first coordinate of the `(N + 1)`-tuple. -/
+private lemma kernelPushforward_tailKernel_apply
+    {N : ℕ} (p : ProbDist (A × (Fin (N + 1) → A)))
+    (a : A) (y : Fin N → A) :
+    (kernelPushforward p (tailKernel N)) (a, y)
+      = ∑ a_head, p (a, (Fin.cons a_head y : Fin (N + 1) → A)) := by
+  classical
+  change (∑ x : Fin (N + 1) → A, p (a, x)
+            * (if y = Fin.tail x then (1 : ℝ) else 0))
+      = ∑ a_head, p (a, (Fin.cons a_head y : Fin (N + 1) → A))
+  -- Reindex the sum over `x` via `consEquiv`.
+  rw [← (Fin.consEquiv fun _ : Fin (N + 1) => A).sum_comp
+        (fun x => p (a, x) * (if y = Fin.tail x then (1 : ℝ) else 0))]
+  rw [Fintype.sum_prod_type]
+  -- After reindexing, the summand is `p(a, cons x_head x_tail) * [y = x_tail]`;
+  -- each inner sum collapses to `p(a, cons x_head y)`.
+  refine Finset.sum_congr rfl fun x_head _ => ?_
+  change (∑ x_tail : Fin N → A,
+      p (a, Fin.cons x_head x_tail)
+        * (if y = Fin.tail (Fin.cons x_head x_tail : Fin (N + 1) → A)
+           then (1 : ℝ) else 0))
+        = p (a, Fin.cons x_head y)
+  have htail : ∀ x_tail : Fin N → A,
+      (Fin.tail (Fin.cons x_head x_tail : Fin (N + 1) → A)) = x_tail := by
+    intro x_tail
+    exact Fin.tail_cons _ _
+  simp_rw [htail]
+  rw [Finset.sum_eq_single (a := y)
+      (fun x_tail _ hx => by rw [if_neg (Ne.symm hx), mul_zero])
+      (fun h => absurd (Finset.mem_univ y) h)]
+  rw [if_pos rfl, mul_one]
+
+/-- Under stationarity, the DPI kernel pushforward via `tailKernel` applied to
+`swapJoint (outputDistSnoc M (N + 1))` equals `swapJoint (outputDistSnoc M N)`.
+This is the "shift-invariance" identity that lets DPI compare `F`-values. -/
+private theorem kernelPushforward_swapJoint_outputDistSnoc_of_stationary
+    {M : FiniteStateSource S A} (hπ : IsStationarySource M) (N : ℕ) :
+    kernelPushforward (swapJoint (outputDistSnoc M (N + 1))) (tailKernel N)
+      = swapJoint (outputDistSnoc M N) := by
+  ext ⟨a, y⟩
+  rw [kernelPushforward_tailKernel_apply]
+  -- Both sides: swap moves the last-symbol out front.
+  change (∑ a_head, (outputDistSnoc M (N + 1))
+            ((Fin.cons a_head y : Fin (N + 1) → A), a))
+      = (outputDistSnoc M N) (y, a)
+  simp only [outputDistSnoc_apply]
+  -- ∑_{a_head} outputDist M (N+2) (Fin.snoc (cons a_head y) a)
+  --   = outputDist M (N+1) (Fin.snoc y a)  via cons/snoc commute + stationarity.
+  have hsnoc_cons : ∀ a_head,
+      (Fin.snoc (Fin.cons a_head y) a : Fin (N + 2) → A)
+        = Fin.cons a_head (Fin.snoc y a : Fin (N + 1) → A) := by
+    intro a_head
+    exact (Fin.cons_snoc_eq_snoc_cons a_head y a).symm
+  calc (∑ a_head,
+          outputDist M (N + 2) (Fin.snoc (Fin.cons a_head y) a : Fin (N + 2) → A))
+      = ∑ a_head,
+          outputDist M ((N + 1) + 1)
+            (Fin.cons a_head (Fin.snoc y a : Fin (N + 1) → A)) := by
+        refine Finset.sum_congr rfl fun a_head _ => ?_
+        rw [hsnoc_cons a_head]
+    _ = outputDist M (N + 1) (Fin.snoc y a : Fin (N + 1) → A) :=
+        sum_first_outputDist_of_stationary hπ (N + 1) (Fin.snoc y a)
+
+/-- `mutualInfo` is non-decreasing in the conditioning block: under stationarity,
+`mutualInfo (outputDistSnoc M N) ≤ mutualInfo (outputDistSnoc M (N + 1))`. -/
+private theorem mutualInfo_outputDistSnoc_le_of_stationary
+    {M : FiniteStateSource S A} (hπ : IsStationarySource M) (N : ℕ) :
+    mutualInfo (outputDistSnoc M N) ≤ mutualInfo (outputDistSnoc M (N + 1)) := by
+  have hkp := kernelPushforward_swapJoint_outputDistSnoc_of_stationary hπ N
+  have hdpi := mutualInfo_kernelPushforward_le
+    (swapJoint (outputDistSnoc M (N + 1))) (tailKernel N)
+  rw [hkp] at hdpi
+  rw [show mutualInfo (outputDistSnoc M N) = mutualInfo (swapJoint (outputDistSnoc M N)) from
+        mutualInfo_symm _,
+      show mutualInfo (outputDistSnoc M (N + 1))
+          = mutualInfo (swapJoint (outputDistSnoc M (N + 1))) from
+        mutualInfo_symm _]
+  exact hdpi
+
+/-- Under stationarity, successive snoc-joints share the same last-symbol
+distribution. Derived from the DPI kernel-pushforward identity, which has
+`marginalSnd` preserved. -/
+private theorem marginalSnd_outputDistSnoc_succ_of_stationary
+    {M : FiniteStateSource S A} (hπ : IsStationarySource M) (N : ℕ) :
+    marginalSnd (outputDistSnoc M (N + 1)) = marginalSnd (outputDistSnoc M N) := by
+  -- `marginalSnd p = marginalFst (swapJoint p)`; kernelPushforward preserves
+  -- `marginalFst`, so the fixed-point identity propagates.
+  have hkp := kernelPushforward_swapJoint_outputDistSnoc_of_stationary hπ N
+  have hleft := marginalFst_kernelPushforward
+    (swapJoint (outputDistSnoc M (N + 1))) (tailKernel N)
+  rw [hkp] at hleft
+  -- `marginalFst (swapJoint p) = marginalSnd p` by `marginalFst_swapJoint`.
+  rw [marginalFst_swapJoint, marginalFst_swapJoint] at hleft
+  exact hleft.symm
+
+/-- Core form of monotonicity at the `condEntropyBits` / block-length level:
+for any `n : ℕ`, under stationarity,
+`condEntropyBits (outputDistSnoc M (n + 1)) ≤ condEntropyBits (outputDistSnoc M n)`.
+This is the conditioning-on-more-reduces-entropy step that underlies
+`F_monotone_decreasing`. -/
+private theorem condEntropyBits_outputDistSnoc_succ_le_of_stationary
+    {M : FiniteStateSource S A} (hπ : IsStationarySource M) (n : ℕ) :
+    condEntropyBits (outputDistSnoc M (n + 1)) ≤ condEntropyBits (outputDistSnoc M n) := by
+  have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  unfold condEntropyBits
+  rw [div_le_div_iff_of_pos_right hlog2_pos]
+  have hMI := mutualInfo_outputDistSnoc_le_of_stationary hπ n
+  have hSnd := marginalSnd_outputDistSnoc_succ_of_stationary hπ n
+  have hEq1 : mutualInfo (outputDistSnoc M n)
+      = entropyNat (marginalSnd (outputDistSnoc M n)) - condEntropy (outputDistSnoc M n) :=
+    mutualInfo_eq_entropySnd_sub_condEntropy _
+  have hEq2 : mutualInfo (outputDistSnoc M (n + 1))
+      = entropyNat (marginalSnd (outputDistSnoc M (n + 1)))
+          - condEntropy (outputDistSnoc M (n + 1)) :=
+    mutualInfo_eq_entropySnd_sub_condEntropy _
+  have hHsame : entropyNat (marginalSnd (outputDistSnoc M (n + 1)))
+      = entropyNat (marginalSnd (outputDistSnoc M n)) := by rw [hSnd]
+  linarith
+
+/-- **F is monotonically decreasing**: under stationarity, `F_{N+1} ≤ F_N`. -/
+theorem F_monotone_decreasing {M : FiniteStateSource S A}
+    (hπ : IsStationarySource M) (N : ℕ+) :
+    F M (N + 1) ≤ F M N := by
+  unfold F
+  have h1 : ((N + 1 : ℕ+) : ℕ) - 1 = (N : ℕ) := by
+    have : ((N + 1 : ℕ+) : ℕ) = (N : ℕ) + 1 := rfl
+    omega
+  have h2 : ((N : ℕ+) : ℕ) - 1 + 1 = (N : ℕ) := by
+    have : ((N : ℕ+) : ℕ) ≥ 1 := N.2
+    omega
+  rw [h1, ← h2]
+  exact condEntropyBits_outputDistSnoc_succ_le_of_stationary hπ ((N : ℕ) - 1)
+
+/-- `F` restricted to `ℕ` (indexed starting at 1) is antitone under stationarity. -/
+private lemma F_antitone {M : FiniteStateSource S A} (hπ : IsStationarySource M) :
+    Antitone (fun n : ℕ => F M ⟨n + 1, Nat.succ_pos n⟩) := by
+  refine antitone_nat_of_succ_le fun n => ?_
+  -- `F ⟨n+2, _⟩ ≤ F ⟨n+1, _⟩` is `F_monotone_decreasing` at `⟨n+1, _⟩`.
+  exact F_monotone_decreasing hπ ⟨n + 1, Nat.succ_pos n⟩
+
+/-- The block entropy decomposes as a sum of `F`-values (repeated chain rule). -/
+private lemma entropyBits_outputDist_eq_sum_F (M : FiniteStateSource S A) (n : ℕ) :
+    entropyBits (outputDist M n)
+      = ∑ k ∈ Finset.range n, F M ⟨k + 1, Nat.succ_pos k⟩ := by
+  induction n with
+  | zero =>
+      rw [Finset.sum_range_zero]
+      -- `entropyBits (outputDist M 0) = 0`: the domain `Fin 0 → A` is a singleton.
+      have hpt : ∀ u : Fin 0 → A, (outputDist M 0) u = 1 := by
+        intro u
+        have hsum : ∑ v : Fin 0 → A, (outputDist M 0) v = 1 := prob_sum_eq_one _
+        have hunique : ∀ v : Fin 0 → A, v = u := fun v => funext (fun i => absurd i.2 (by omega))
+        rw [← hsum, Finset.sum_eq_single u]
+        · intro v _ hv
+          exact absurd (hunique v) hv
+        · intro h
+          exact absurd (Finset.mem_univ u) h
+      rw [entropyBits_def, Finset.sum_eq_zero]
+      · simp
+      · intro u _
+        rw [hpt u]; simp
+  | succ k ih =>
+      rw [entropyBits_outputDist_succ, ih, Finset.sum_range_succ]
+
+/-- **G is monotonically decreasing**: under stationarity, `G_{N+1} ≤ G_N`.
+
+Follows from `F_monotone_decreasing`: since `F_k ≥ F_{N+1}` for each
+`k ∈ {1, …, N}`, the block entropy `entropyBits (outputDist M N) = ∑ F_k`
+dominates `N · F_{N+1}`, and the block chain rule `entropyBits_outputDist_succ`
+lets us divide out. -/
+theorem G_monotone_decreasing {M : FiniteStateSource S A}
+    (hπ : IsStationarySource M) (N : ℕ+) :
+    G M (N + 1) ≤ G M N := by
+  have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast N.2
+  have hN1_real : ((N + 1 : ℕ+) : ℝ) = (N : ℝ) + 1 := by
+    show ((((N + 1 : ℕ+) : ℕ) : ℝ)) = _
+    rw [show (((N + 1 : ℕ+) : ℕ)) = (N : ℕ) + 1 from rfl]
+    push_cast; ring
+  -- Key arithmetic: `N · F_{N+1} ≤ entropyBits (outputDist M N)`.
+  have hFsum := entropyBits_outputDist_eq_sum_F M (N : ℕ)
+  have hF_avg : (N : ℝ) * F M (N + 1) ≤ entropyBits (outputDist M (N : ℕ)) := by
+    rw [hFsum]
+    have hbound : ∀ k ∈ Finset.range (N : ℕ),
+        F M (N + 1) ≤ F M ⟨k + 1, Nat.succ_pos k⟩ := by
+      intro k hk
+      rw [Finset.mem_range] at hk
+      -- `F M (N + 1) = F M ⟨N + 1, _⟩ ≤ F M ⟨k + 1, _⟩` since `k + 1 ≤ N`.
+      have hN1eq : F M (N + 1)
+          = (fun n : ℕ => F M ⟨n + 1, Nat.succ_pos n⟩) (N : ℕ) := rfl
+      rw [hN1eq]
+      exact F_antitone hπ (by omega : k ≤ (N : ℕ))
+    calc (N : ℝ) * F M (N + 1)
+        = ∑ _k ∈ Finset.range (N : ℕ), F M (N + 1) := by
+          rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+      _ ≤ ∑ k ∈ Finset.range (N : ℕ), F M ⟨k + 1, Nat.succ_pos k⟩ :=
+          Finset.sum_le_sum hbound
+  -- Combine with `entropyBits_outputDist_succ` and divide.
+  unfold G
+  rw [hN1_real]
+  rw [div_le_div_iff₀ (by linarith) hN_pos]
+  have hchain : entropyBits (outputDist M ((N + 1 : ℕ+) : ℕ))
+      = entropyBits (outputDist M (N : ℕ)) + F M ⟨(N : ℕ) + 1, Nat.succ_pos _⟩ :=
+    entropyBits_outputDist_succ M (N : ℕ)
+  have hN1_eq : F M ⟨(N : ℕ) + 1, Nat.succ_pos _⟩ = F M (N + 1) := rfl
+  rw [hchain, hN1_eq]
+  nlinarith
+
+/-- Antitone version of `G_monotone_decreasing` for arbitrary `N₁ ≤ N₂`
+in `ℕ+`. -/
+private lemma G_antitone {M : FiniteStateSource S A}
+    (hπ : IsStationarySource M) : Antitone (fun N : ℕ+ => G M N) := by
+  intro N₁ N₂ hle
+  -- Induct on the gap d = N₂ - N₁ at the `ℕ` level; lift back to `ℕ+` at each step.
+  have : ∀ d : ℕ, ∀ (M' : ℕ+), (M' : ℕ) = (N₁ : ℕ) + d → G M M' ≤ G M N₁ := by
+    intro d
+    induction d with
+    | zero =>
+        intro M' hM'
+        have : M' = N₁ := PNat.coe_injective (by omega)
+        rw [this]
+    | succ d ih =>
+        intro M' hM'
+        have hM'_pos : (M' : ℕ) ≥ (N₁ : ℕ) + 1 := by omega
+        have hN₁_pos : (1 : ℕ) ≤ (N₁ : ℕ) := N₁.2
+        have hpred_pos : 1 ≤ (M' : ℕ) - 1 := by omega
+        let m : ℕ+ := ⟨(M' : ℕ) - 1, by omega⟩
+        have hm_succ : M' = m + 1 := by
+          apply PNat.coe_injective
+          change (M' : ℕ) = (m : ℕ) + 1
+          change (M' : ℕ) = ((M' : ℕ) - 1) + 1
+          omega
+        have hmcast : (m : ℕ) = (N₁ : ℕ) + d := by
+          change (M' : ℕ) - 1 = (N₁ : ℕ) + d
+          omega
+        have hih : G M m ≤ G M N₁ := ih m hmcast
+        have hstep : G M M' ≤ G M m := by
+          rw [hm_succ]
+          exact G_monotone_decreasing hπ m
+        exact hstep.trans hih
+  exact this ((N₂ : ℕ) - (N₁ : ℕ)) N₂ (by
+    have : (N₁ : ℕ) ≤ (N₂ : ℕ) := hle
+    omega)
+
+/-- **`G_N` tends to the entropy rate** as `N → ∞` (under stationarity). The
+sequence is antitone and bounded below (by `0`), so it converges to its
+infimum, which is `entropyRate M hπ` by definition. -/
+theorem G_tendsto_entropyRate {M : FiniteStateSource S A}
+    (hπ : IsStationarySource M) :
+    Tendsto (fun N : ℕ+ => G M N) atTop (𝓝 (entropyRate M hπ)) := by
+  unfold entropyRate
+  exact tendsto_atTop_ciInf (G_antitone hπ) (bddBelow_range_G M)
+
+end Stationarity
+
 end
 
 end Shannon

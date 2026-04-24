@@ -57,4 +57,24 @@ example {S A : Type} [Fintype S] [Fintype A] (M : FiniteStateSource S A)
     (hπ : IsStationarySource M) : 0 ≤ entropyRate M hπ :=
   entropyRate_nonneg M hπ
 
+/-! ## Stationarity-shift + Theorem 5 public surface -/
+
+example {S A : Type} [Fintype S] [Fintype A]
+    {M : FiniteStateSource S A} (hπ : IsStationarySource M) (N : ℕ) (u : Fin N → A) :
+    ∑ a, outputDist M (N + 1) (Fin.cons a u : Fin (N + 1) → A) = outputDist M N u :=
+  sum_first_outputDist_of_stationary hπ N u
+
+example {S A : Type} [Fintype S] [Fintype A]
+    {M : FiniteStateSource S A} (hπ : IsStationarySource M) (N : ℕ+) :
+    F M (N + 1) ≤ F M N := F_monotone_decreasing hπ N
+
+example {S A : Type} [Fintype S] [Fintype A]
+    {M : FiniteStateSource S A} (hπ : IsStationarySource M) (N : ℕ+) :
+    G M (N + 1) ≤ G M N := G_monotone_decreasing hπ N
+
+example {S A : Type} [Fintype S] [Fintype A]
+    {M : FiniteStateSource S A} (hπ : IsStationarySource M) :
+    Filter.Tendsto (fun N : ℕ+ => G M N) Filter.atTop (nhds (entropyRate M hπ)) :=
+  G_tendsto_entropyRate hπ
+
 end
