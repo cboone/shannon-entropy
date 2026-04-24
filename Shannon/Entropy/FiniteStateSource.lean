@@ -49,7 +49,9 @@ open Finset
 /-- A finite-state statistical source: an initial hidden-state distribution
 and a joint transition-and-emission kernel. -/
 structure FiniteStateSource (S A : Type) [Fintype S] [Fintype A] where
+  /-- Initial hidden-state distribution. -/
   init : ProbDist S
+  /-- Joint next-state and emitted-symbol kernel from each hidden state. -/
   step : S → ProbDist (S × A)
 
 variable {S A : Type} [Fintype S] [Fintype A]
