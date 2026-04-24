@@ -10,7 +10,7 @@ Master plan Tasks 3c (finite-state AEP) and 3d (typical-set cardinality + `minCo
 Dependencies:
 
 - Plan 01 (stationary existence) — non-load-bearing for this plan; just provides a witness of the stationarity hypothesis.
-- Plan 02 (Theorems 5 and 6) — load-bearing. This plan uses `entropyRate`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`, and the private `G_nonneg` helper.
+- Plan 02 (Theorems 5 and 6) — load-bearing. This plan uses `entropyRate`, `G_tendsto_entropyRate`, `F_tendsto_entropyRate`, and the public `G_nonneg` helper (upgraded from private during Plan 02 because it is load-bearing for the `iInf`-based `entropyRate` definition).
 - Plan 02c (visible-Markov entropy-rate bridge) — load-bearing and complete. Supplies `entropyRate_eq_stepAverage_of_visibleMarkov`, originally scoped to Plan 02's Commit C but spun out because the plan's `F_1`-based derivation was incorrect. See `docs/plans/done/2026-04-24-phase-e-02c-visible-markov-bridge.md`.
 
 ## Scope decisions (inherited from the master plan)
@@ -90,13 +90,18 @@ Plan 02c introduced several visible-Markov block-probability helpers as `private
 - `marginalSnd_outputDistSnoc_of_visibleMarkov_stationary` — the last-symbol marginal equals `M.init` at every block length
 - `sum_outputDist_last_of_visibleMarkov_stationary` — the sum-over-last-symbol identity
 
-Default resolution: remove the `private` marker in place and keep the lemmas in `EntropyRate.lean` (they cluster with `F_eq_F_two_of_visibleMarkov`). Alternative: spin out a `Shannon/Entropy/VisibleMarkov.lean` auxiliary module if Plan 03's Commit A pushes `EntropyRate.lean` past the 900-line split threshold. Plan 02c's `condEntropyBits_eq_sum_entropyBits_of_factorized` and `sigmaConstProdEquiv` are also generic but less obviously needed here (Plan 03 operates on pointwise log identities, not joint-entropy factorization); leave them private unless Theorem 4's cardinality argument ends up needing them.
+Default resolution (updated 2026-04-24): spin out a `Shannon/Entropy/VisibleMarkov.lean` auxiliary module and hoist the listed helpers there as public API. `EntropyRate.lean` is already 979 lines after Plan 02 + Plan 02c shipped (well past the 900-line threshold that the old "alternative" cited), and Plan 03's Commit A budget of ≈150-180 lines would push it past 1100 before Commit B even starts. The extraction is a pure code move: `VisibleMarkov.lean` imports `EntropyRate.lean`, gets the seven helpers, and is imported back into `EntropyRate.lean` only if some generic (non-visible-Markov) consumer in `EntropyRate.lean` needs them — which it does not, since all current uses are inside the `F_*_visibleMarkov` cluster. Alternative (only if the extraction turns up unexpected cross-dependencies): drop the `private` marker in place and accept the larger file; but the file will then need splitting in Plan 04's review.
+
+Plan 02c's `condEntropyBits_eq_sum_entropyBits_of_factorized` and `sigmaConstProdEquiv` are generic but less obviously needed here (Plan 03 operates on pointwise log identities, not joint-entropy factorization); leave them private unless Theorem 4's cardinality argument ends up needing them.
 
 ## Critical files
 
-- `Shannon/Entropy/EntropyRate.lean` — extends with `HasPositiveTransitions`, `typicalSetFS`, `aep_finiteState`, cardinality theorems, `minCoverFS`, `tendsto_logb_minCover_finiteState`. If Plan 02 + Plan 03 content pushes the file past ≈ 600 lines, split `EntropyRate.lean` (Plan 02) vs. `EntropyRateAEP.lean` (Plan 03).
+- `Shannon/Entropy/VisibleMarkov.lean` — **new module** carved out of `EntropyRate.lean` at the start of Commit A (see the "Plan 02c private helpers to hoist in Commit A" subsection above). Holds the seven visible-Markov block-probability helpers as public API, imported by both `EntropyRate.lean` (for `F_two_eq_stepAverage_of_visibleMarkov`, `F_eq_F_two_of_visibleMarkov`, `entropyRate_eq_stepAverage_of_visibleMarkov`) and the new AEP module.
+- `Shannon/Entropy/EntropyRateAEP.lean` — **new module** housing the Plan 03 additions: `HasPositiveTransitions`, `typicalSetFS`, `aep_finiteState`, cardinality theorems, `minCoverFS`, `tendsto_logb_minCover_finiteState`. Imports `Shannon.Entropy.EntropyRate` and `Shannon.Entropy.VisibleMarkov`. Split from `EntropyRate.lean` up front because Plan 02 + Plan 02c already pushed `EntropyRate.lean` to 979 lines.
+- `Shannon/Entropy/EntropyRate.lean` — stays put, but loses the visible-Markov helpers to `VisibleMarkov.lean`. After the extraction, ≈780 lines.
 - `Shannon/Entropy/MixingBounds.lean` — conditional; only introduced if the variance-Chebyshev fallback is taken.
-- `ShannonTest/Entropy/EntropyRate.lean` — tests extended per-theorem.
+- `Shannon/Entropy.lean` — facade picks up both new imports.
+- `ShannonTest/Entropy/EntropyRate.lean` — tests extended per-theorem. Split into `ShannonTest/Entropy/VisibleMarkov.lean` and `ShannonTest/Entropy/EntropyRateAEP.lean` to mirror the source split; the test aggregator in `ShannonTest/Entropy.lean` picks them up.
 
 ## Commit strategy
 
