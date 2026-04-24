@@ -1,7 +1,7 @@
 # 2026-04-23 Phase E · Plan 02: Theorems 5 and 6 (block-entropy convergence)
 
 Date: 2026-04-23
-Status: Planned. Implements Phase E Tasks 3, 3a, 3b from `docs/plans/todo/2026-04-22-phase-e-finite-state-sources-and-entropy-rate.md`. Execution order: 02 of 04. Run after Plan 01 (`2026-04-23-phase-e-01-stationary-existence-cesaro.md`).
+Status: Partially shipped (commits `ab560af`, `d9f527c`, `e06b063`). Commits A and B are complete. Commit C ships the four identities plus `F_tendsto_entropyRate`; the visible-Markov bridge `entropyRate_eq_stepAverage_of_visibleMarkov` is deferred (the plan's derivation of the bridge from `F_1 = ∑ π · entropyBits` was incorrect; the correct path runs through `F_2` and the Markov constancy `F_N = F_2 for N ≥ 2`, which needs either a closed-form expansion of `outputDist` under the Markov kernel or a 3-variable conditioning-reduces-entropy lemma beyond what the plan budgeted). Implements Phase E Tasks 3, 3a, 3b from `docs/plans/todo/2026-04-22-phase-e-finite-state-sources-and-entropy-rate.md`. Execution order: 02 of 04. Run after Plan 01 (`2026-04-23-phase-e-01-stationary-existence-cesaro.md`).
 
 ## Context
 
