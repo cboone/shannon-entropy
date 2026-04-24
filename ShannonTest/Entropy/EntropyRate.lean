@@ -77,4 +77,27 @@ example {S A : Type} [Fintype S] [Fintype A]
     Filter.Tendsto (fun N : ℕ+ => G M N) Filter.atTop (nhds (entropyRate M hπ)) :=
   G_tendsto_entropyRate hπ
 
+/-! ## Theorem 6 public surface -/
+
+example {S A : Type} [Fintype S] [Fintype A] (M : FiniteStateSource S A) (N : ℕ+) :
+    F M (N + 1) = ((N + 1 : ℕ+) : ℝ) * G M (N + 1) - (N : ℝ) * G M N :=
+  F_eq_NG_sub_prev M N
+
+example {S A : Type} [Fintype S] [Fintype A] (M : FiniteStateSource S A) (N : ℕ+) :
+    G M N = (1 / (N : ℝ)) *
+      ∑ k ∈ Finset.range (N : ℕ), F M ⟨k + 1, Nat.succ_pos k⟩ :=
+  G_eq_avg_F M N
+
+example {S A : Type} [Fintype S] [Fintype A] (M : FiniteStateSource S A) (N : ℕ+) :
+    0 ≤ F M N := F_nonneg M N
+
+example {S A : Type} [Fintype S] [Fintype A]
+    {M : FiniteStateSource S A} (hπ : IsStationarySource M) (N : ℕ+) :
+    F M N ≤ G M N := F_le_G hπ N
+
+example {S A : Type} [Fintype S] [Fintype A]
+    {M : FiniteStateSource S A} (hπ : IsStationarySource M) :
+    Filter.Tendsto (fun N : ℕ+ => F M N) Filter.atTop (nhds (entropyRate M hπ)) :=
+  F_tendsto_entropyRate hπ
+
 end

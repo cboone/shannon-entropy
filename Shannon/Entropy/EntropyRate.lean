@@ -598,6 +598,133 @@ theorem G_tendsto_entropyRate {M : FiniteStateSource S A}
   unfold entropyRate
   exact tendsto_atTop_ciInf (G_antitone hπ) (bddBelow_range_G M)
 
+/-! ## Theorem 6: `F_N` identities and limit -/
+
+/-- **F–G algebraic identity** (block chain rule rearranged): for `N : ℕ+`,
+`F_{N+1} = (N + 1) · G_{N+1} − N · G_N`. Equivalent to the plan's
+`F_N = N · G_N − (N−1) · G_{N−1}` on `N ≥ 2`. -/
+theorem F_eq_NG_sub_prev (M : FiniteStateSource S A) (N : ℕ+) :
+    F M (N + 1) = ((N + 1 : ℕ+) : ℝ) * G M (N + 1) - (N : ℝ) * G M N := by
+  have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast N.2
+  have hN1_pos : (0 : ℝ) < ((N + 1 : ℕ+) : ℝ) := by exact_mod_cast (N + 1 : ℕ+).2
+  have hN_ne : (N : ℝ) ≠ 0 := ne_of_gt hN_pos
+  have hN1_ne : ((N + 1 : ℕ+) : ℝ) ≠ 0 := ne_of_gt hN1_pos
+  have hchain : entropyBits (outputDist M ((N + 1 : ℕ+) : ℕ))
+      = entropyBits (outputDist M (N : ℕ)) + F M ⟨(N : ℕ) + 1, Nat.succ_pos _⟩ :=
+    entropyBits_outputDist_succ M (N : ℕ)
+  have hN1_eq : F M ⟨(N : ℕ) + 1, Nat.succ_pos _⟩ = F M (N + 1) := rfl
+  rw [hN1_eq] at hchain
+  unfold G
+  field_simp
+  linarith
+
+/-- **G as Cesàro average of F**: `G_N = (1/N) · ∑_{k=1}^{N} F_k`. -/
+theorem G_eq_avg_F (M : FiniteStateSource S A) (N : ℕ+) :
+    G M N = (1 / (N : ℝ)) *
+      ∑ k ∈ Finset.range (N : ℕ), F M ⟨k + 1, Nat.succ_pos k⟩ := by
+  unfold G
+  rw [entropyBits_outputDist_eq_sum_F]
+  field_simp
+
+/-! Continuing the `Stationarity` section for the stationarity-dependent
+statements of Theorem 6. -/
+
+/-- F is nonnegative: `0 ≤ F M N` (conditional entropy is nonneg). -/
+theorem F_nonneg (M : FiniteStateSource S A) (N : ℕ+) : 0 ≤ F M N := by
+  unfold F condEntropyBits
+  have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  exact div_nonneg (condEntropy_nonneg _) hlog2_pos.le
+
+/-- **F is bounded by G**: under stationarity, `F_N ≤ G_N`. Follows from
+`F_antitone` and `G_eq_avg_F`: the average of a sequence dominated below
+by `F_N` is at least `F_N`. -/
+theorem F_le_G {M : FiniteStateSource S A} (hπ : IsStationarySource M) (N : ℕ+) :
+    F M N ≤ G M N := by
+  rw [G_eq_avg_F]
+  have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast N.2
+  have hN_pos_nat : 0 < (N : ℕ) := N.2
+  have hN_ne : (N : ℝ) ≠ 0 := ne_of_gt hN_pos
+  -- `F M N = F M ⟨N_nat, _⟩`; rewrite and then compare to the sum of antitone F's.
+  have hbound : ∀ k ∈ Finset.range (N : ℕ),
+      F M N ≤ F M ⟨k + 1, Nat.succ_pos k⟩ := by
+    intro k hk
+    rw [Finset.mem_range] at hk
+    -- `F M N = (fun n => F M ⟨n + 1, _⟩) ((N : ℕ) - 1)`.
+    have hN_eq : F M N = (fun n : ℕ => F M ⟨n + 1, Nat.succ_pos n⟩) ((N : ℕ) - 1) := by
+      change F M N = F M ⟨((N : ℕ) - 1) + 1, Nat.succ_pos _⟩
+      congr 1
+      apply PNat.coe_injective
+      change (N : ℕ) = ((N : ℕ) - 1) + 1
+      omega
+    rw [hN_eq]
+    exact F_antitone hπ (by omega : k ≤ (N : ℕ) - 1)
+  calc F M N
+      = (1 / (N : ℝ)) * ((N : ℝ) * F M N) := by field_simp
+    _ = (1 / (N : ℝ)) * ∑ _k ∈ Finset.range (N : ℕ), F M N := by
+          rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+    _ ≤ (1 / (N : ℝ)) *
+          ∑ k ∈ Finset.range (N : ℕ), F M ⟨k + 1, Nat.succ_pos k⟩ :=
+          mul_le_mul_of_nonneg_left (Finset.sum_le_sum hbound) (by positivity)
+
+/-- **`F_N` tends to the entropy rate** as `N → ∞` (under stationarity).
+
+The antitone, bounded-below sequence `F M ⟨·, _⟩` converges to its infimum `L`.
+By `G_eq_avg_F`, `G_N` equals the Cesàro average of the `F`-sequence, which
+converges to the same limit `L` (Mathlib's `Filter.Tendsto.cesaro`). Since
+`G_N → entropyRate` by Theorem 5, uniqueness of limits gives
+`L = entropyRate M hπ`. -/
+theorem F_tendsto_entropyRate {M : FiniteStateSource S A}
+    (hπ : IsStationarySource M) :
+    Tendsto (fun N : ℕ+ => F M N) atTop (𝓝 (entropyRate M hπ)) := by
+  -- Work with the ℕ-indexed sequence `fseq n := F M ⟨n + 1, _⟩`.
+  set fseq : ℕ → ℝ := fun n => F M ⟨n + 1, Nat.succ_pos n⟩ with hfseq
+  -- `fseq` is antitone and bounded below, hence tends to its infimum.
+  have hfseq_anti : Antitone fseq := F_antitone hπ
+  have hfseq_bdd : BddBelow (Set.range fseq) :=
+    ⟨0, by rintro x ⟨n, rfl⟩; exact F_nonneg M _⟩
+  set L : ℝ := ⨅ n, fseq n with hL
+  have hfseq_tendsto : Tendsto fseq atTop (𝓝 L) :=
+    tendsto_atTop_ciInf hfseq_anti hfseq_bdd
+  -- Cesàro: `(1/N) · ∑_{k < N} fseq k → L`.
+  have hcesaro : Tendsto (fun N : ℕ => (N⁻¹ : ℝ) * ∑ k ∈ Finset.range N, fseq k)
+      atTop (𝓝 L) := hfseq_tendsto.cesaro
+  -- Translate into ℕ+ indexing: for `N : ℕ+`, the Cesàro term equals `G M N`.
+  have hcesaro_eq_G : ∀ N : ℕ+,
+      (((N : ℕ) : ℝ)⁻¹) * ∑ k ∈ Finset.range (N : ℕ), fseq k = G M N := by
+    intro N
+    rw [G_eq_avg_F, one_div]
+  -- The Cesàro averages, indexed over `ℕ+`, also tend to `L`.
+  have hG_tendsto_L : Tendsto (fun N : ℕ+ => G M N) atTop (𝓝 L) := by
+    have hcomp :
+        Tendsto ((fun N : ℕ => (N⁻¹ : ℝ) * ∑ k ∈ Finset.range N, fseq k) ∘
+                  (PNat.val : ℕ+ → ℕ)) atTop (𝓝 L) :=
+      hcesaro.comp tendsto_PNat_val_atTop_atTop
+    refine hcomp.congr ?_
+    intro N
+    exact hcesaro_eq_G N
+  -- By uniqueness of limits, `L = entropyRate M hπ`.
+  have hL_eq : L = entropyRate M hπ :=
+    tendsto_nhds_unique hG_tendsto_L (G_tendsto_entropyRate hπ)
+  -- Finally lift `fseq → L` back to `F M N → L = entropyRate`.
+  rw [← hL_eq]
+  have hcomp :
+      Tendsto (fseq ∘ (fun N : ℕ+ => (N : ℕ) - 1)) atTop (𝓝 L) := by
+    refine hfseq_tendsto.comp ?_
+    -- `fun N : ℕ+ => (N : ℕ) - 1` tends to `atTop`.
+    rw [Filter.tendsto_atTop]
+    intro M'
+    refine Filter.eventually_atTop.mpr ⟨⟨M' + 1, Nat.succ_pos _⟩, ?_⟩
+    intro N hN
+    have : (⟨M' + 1, Nat.succ_pos _⟩ : ℕ+) ≤ N := hN
+    have : M' + 1 ≤ (N : ℕ) := this
+    omega
+  refine hcomp.congr ?_
+  intro N
+  change F M ⟨((N : ℕ) - 1) + 1, Nat.succ_pos _⟩ = F M N
+  have : ((N : ℕ) - 1) + 1 = (N : ℕ) := Nat.sub_add_cancel N.2
+  congr 1
+  exact PNat.coe_injective this
+
 end Stationarity
 
 end
