@@ -93,6 +93,39 @@ theorem outputDist_pos_of_visibleMarkov_stationary_pos [Nonempty B]
       rw [marginalSnd_step_eq_diag_of_visibleMarkov hvis]
       exact hpos ((Fin.init w) (Fin.last n)) (w (Fin.last (n + 1)))
 
+private lemma logProbBits_outputDist_snoc_eq_add [Nonempty B]
+    {M : FiniteStateSource B B} (hπ : IsStationarySource M) (hvis : IsVisibleMarkov M)
+    (hpos : HasPositiveTransitions M) (n : ℕ) (w : Fin (n + 1) → B) (a : B) :
+    logProbBits (outputDist M (n + 2)) (Fin.snoc w a) =
+      logProbBits (outputDist M (n + 1)) w +
+        logProbBits (marginalSnd (M.step (w (Fin.last n)))) a := by
+  have hfactor := outputDistSnoc_eq_prefix_mul_step_of_visibleMarkov (M := M) hvis n w a
+  have hdist :
+      outputDist M (n + 2) (Fin.snoc w a) =
+        outputDist M (n + 1) w * marginalSnd (M.step (w (Fin.last n))) a := by
+    simpa [outputDistSnoc_apply] using hfactor
+  have hprefix_pos : 0 < outputDist M (n + 1) w :=
+    outputDist_pos_of_visibleMarkov_stationary_pos hπ hvis hpos w
+  have hstep_pos : 0 < marginalSnd (M.step (w (Fin.last n))) a := by
+    rw [marginalSnd_step_eq_diag_of_visibleMarkov hvis]
+    exact hpos (w (Fin.last n)) a
+  unfold logProbBits
+  rw [hdist, Real.logb_mul hprefix_pos.ne' hstep_pos.ne']
+  ring
+
+private lemma finiteStateSelfInfo_snoc_eq_weighted_add [Nonempty B]
+    {M : FiniteStateSource B B} (hπ : IsStationarySource M) (hvis : IsVisibleMarkov M)
+    (hpos : HasPositiveTransitions M) (n : ℕ) (w : Fin (n + 1) → B) (a : B) :
+    finiteStateSelfInfo M (n + 2) (Fin.snoc w a) =
+      (((n + 1 : ℕ) : ℝ) / ((n + 2 : ℕ) : ℝ)) * finiteStateSelfInfo M (n + 1) w +
+        (1 / ((n + 2 : ℕ) : ℝ)) * logProbBits (marginalSnd (M.step (w (Fin.last n)))) a := by
+  have hlog := logProbBits_outputDist_snoc_eq_add hπ hvis hpos n w a
+  unfold finiteStateSelfInfo
+  rw [hlog]
+  have hn1_ne : (((n + 1 : ℕ) : ℝ)) ≠ 0 := by positivity
+  have hn2_ne : (((n + 2 : ℕ) : ℝ)) ≠ 0 := by positivity
+  field_simp [hn1_ne, hn2_ne]
+
 /-- Membership in `typicalSetFS` gives the usual upper bound on an individual block mass. -/
 theorem outputDist_le_of_mem_typicalSetFS
     {M : FiniteStateSource B B} {hπ : IsStationarySource M} {N : ℕ} {ε : ℝ}
