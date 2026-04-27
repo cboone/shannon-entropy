@@ -337,6 +337,43 @@ theorem aep_finiteState_of_secondMoment_bound [Nonempty B]
   rw [sum_typicalSetFS_eq_sum_goodShellFS hπ hvis hpos (n + 1) ε]
   exact hgood
 
+/-- Typical-set lower cardinality bound for finite-state blocks, conditional on the finite-state AEP second-moment estimate. -/
+theorem typicalSet_finiteState_card_ge_of_secondMoment_bound [Nonempty B]
+    {M : FiniteStateSource B B} (hπ : IsStationarySource M) (hvis : IsVisibleMarkov M)
+    (hpos : HasPositiveTransitions M) {V : ℝ} (hV_nonneg : 0 ≤ V)
+    (hvar : ∀ n : ℕ,
+      ∑ w : Fin (n + 1) → B,
+        outputDist M (n + 1) w *
+          (finiteStateSelfInfo M (n + 1) w - entropyRate M hπ) ^ 2 ≤ V / ((n + 1 : ℕ) : ℝ))
+    {ε δ : ℝ} (hε : 0 < ε) (hδ : 0 < δ) :
+    ∃ N₀ : ℕ, ∀ N ≥ N₀,
+      (1 - δ) * (2 : ℝ) ^ ((N : ℝ) * (entropyRate M hπ - ε)) ≤
+        (typicalSetFS M hπ N ε).card := by
+  obtain ⟨N₀, hAEP⟩ := aep_finiteState_of_secondMoment_bound hπ hvis hpos hV_nonneg hvar hε hδ
+  refine ⟨N₀, ?_⟩
+  intro N hN
+  let T := typicalSetFS M hπ N ε
+  let c : ℝ := (2 : ℝ) ^ (-(N : ℝ) * (entropyRate M hπ - ε))
+  have hmass_ge : (1 - δ : ℝ) ≤ ∑ w ∈ T, outputDist M N w := hAEP N hN
+  have hsum_le : ∑ w ∈ T, outputDist M N w ≤ (T.card : ℝ) * c := by
+    calc
+      ∑ w ∈ T, outputDist M N w ≤ ∑ w ∈ T, c := by
+        apply Finset.sum_le_sum
+        intro w hw
+        simpa [c, T] using outputDist_le_of_mem_typicalSetFS (M := M) (hπ := hπ) (N := N) (ε := ε) hw
+      _ = (T.card : ℝ) * c := by simp [T, c, nsmul_eq_mul]
+  have hcard_mul : (1 - δ : ℝ) ≤ (T.card : ℝ) * c := le_trans hmass_ge hsum_le
+  have hpow_cancel : c * (2 : ℝ) ^ ((N : ℝ) * (entropyRate M hπ - ε)) = 1 := by
+    unfold c
+    rw [← Real.rpow_add (by positivity : 0 < (2 : ℝ))]
+    ring_nf
+    rw [Real.rpow_zero]
+  calc
+    (1 - δ) * (2 : ℝ) ^ ((N : ℝ) * (entropyRate M hπ - ε))
+        ≤ ((T.card : ℝ) * c) * (2 : ℝ) ^ ((N : ℝ) * (entropyRate M hπ - ε)) := by gcongr
+    _ = (T.card : ℝ) * (c * (2 : ℝ) ^ ((N : ℝ) * (entropyRate M hπ - ε))) := by ring
+    _ = (T.card : ℝ) := by rw [hpow_cancel]; ring
+
 end Discrete
 
 end
