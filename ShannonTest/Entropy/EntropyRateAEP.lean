@@ -82,6 +82,22 @@ example {A : Type} [Fintype A] [DecidableEq A] [Nonempty A]
         (typicalSetFS M hπ N ε).card :=
   typicalSet_finiteState_card_ge_of_secondMoment_bound hπ hvis hpos hV hvar hε hδ
 
+example {A : Type} [Fintype A]
+    (M : FiniteStateSource A A) (N : ℕ) {q : ℝ} (hq₀ : 0 < q) (hq₁ : q < 1) :
+    ℕ := minCoverFS M N q hq₀ hq₁
+
+example {A : Type} [Fintype A] [Nonempty A]
+    {M : FiniteStateSource A A} (hπ : IsStationarySource M) (hvis : IsVisibleMarkov M)
+    (hpos : HasPositiveTransitions M) {V q : ℝ} (hV : 0 ≤ V)
+    (hvar : ∀ n : ℕ,
+      ∑ w : Fin (n + 1) → A,
+        outputDist M (n + 1) w *
+          (finiteStateSelfInfo M (n + 1) w - entropyRate M hπ) ^ 2 ≤ V / ((n + 1 : ℕ) : ℝ))
+    (hq₀ : 0 < q) (hq₁ : q < 1) :
+    Filter.Tendsto (fun N : ℕ => Real.logb 2 ((minCoverFS M N q hq₀ hq₁ : ℝ)) / (N : ℝ))
+      Filter.atTop (nhds (entropyRate M hπ)) :=
+  tendsto_logb_minCover_finiteState_of_secondMoment_bound hπ hvis hpos hV hvar hq₀ hq₁
+
 /-! ## Concrete positive-transition fixture -/
 
 private theorem stationaryTestChain_stationary : IsStationarySource stationaryTestChain := by
