@@ -23,3 +23,4 @@ import ShannonTest.Entropy.ProbDistMeasure
 import ShannonTest.Entropy.AEP
 import ShannonTest.Entropy.FiniteStateSource
 import ShannonTest.Entropy.EntropyRate
+import ShannonTest.Entropy.VisibleMarkov

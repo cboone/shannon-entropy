@@ -15,6 +15,7 @@ import Shannon.Entropy.IID
 import Shannon.Entropy.AEP
 import Shannon.Entropy.FiniteStateSource
 import Shannon.Entropy.EntropyRate
+import Shannon.Entropy.VisibleMarkov
 
 /-!
 # Shannon.Entropy
@@ -53,5 +54,5 @@ Phase D layer:
 
 Phase E layer:
 
-- `{FiniteStateSource, MutualInfo} → EntropyRate`
+- `{FiniteStateSource, MutualInfo} → EntropyRate → VisibleMarkov`
 -/
